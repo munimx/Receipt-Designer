@@ -1,30 +1,23 @@
 package com.receiptdesigner.render
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import com.receiptdesigner.model.HAlign
 import com.receiptdesigner.model.Overflow
 import com.receiptdesigner.model.Style
-import java.nio.ByteBuffer
 import java.text.Bidi
-import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** Char is in no bundled font: drawn as a box. */
 private const val BOX = -1
 /** Char only steers bidi or line breaking and is never drawn. */
 private const val HIDDEN = -2
-private const val ITALIC_SKEW = -0.25f
 
 /**
- * Lays out one text in a box [width] dots wide. StaticLayout is not used: its font fallback, line
- * heights and breaking differ between Android versions and phones. Here Android only shapes and
- * draws single runs whose font is already known to have every character. Each line is drawn once
- * into a scratch bitmap, and fitting is decided on the dots found there, not on font metrics.
+ * Lays out one text in a box [width] dots wide. Android's own text code is not used: shaping, font
+ * fallback, line heights and breaking differ between its versions. Whether a line fits is decided
+ * on its dots, not on font metrics.
  */
 internal class TextLayout(
     fonts: Fonts, private val style: Style, private val width: Int,
@@ -33,22 +26,15 @@ internal class TextLayout(
 ) {
     private val faces = fonts.faces(style.font, style.bold)
     private val warnings = LinkedHashSet<Pair<WarningKind, String>>()
-    private val paint = Paint().apply {
-        // No anti-aliasing, subpixel, LCD or linear metrics: every advance is a whole number of dots.
-        flags = 0
-        hinting = Paint.HINTING_OFF
-        // Fixed, because the phone language would otherwise select other glyph variants.
-        textLocale = Locale.forLanguageTag("ur-PK")
-    }
 
     private class Paragraph(val chars: CharArray, val face: ByteArray, val level: ByteArray, val rtl: Boolean)
-    private class Segment(val start: Int, val end: Int, val face: Int, val level: Byte, val advance: Int)
+    private class Segment(val face: Int, val level: Byte, val words: List<Shaped>, val advance: Int)
 
     /** Positions are relative to the line origin on the baseline. */
     private class Line(
         val ink: MonoBitmap, val inkLeft: Int, val inkTop: Int,
         val advance: Int, val rtl: Boolean, val up: Int, val down: Int, val arabic: Boolean,
-        /** Dots were lost at the scratch edge. */
+        /** Marks were lost far above or below. */
         val cut: Boolean = false,
     )
 
@@ -148,22 +134,16 @@ internal class TextLayout(
             } else {
                 while (next < end && p.face[next] == p.face[i] && p.level[next] == p.level[i]) next++
             }
-            val advance = when (face) {
-                HIDDEN -> 0
-                BOX -> max(3, size * 3 / 5)
+            when (face) {
+                HIDDEN -> Unit
+                BOX -> add(Segment(face, p.level[i], emptyList(), max(3, size * 3 / 5)))
                 else -> {
-                    use(face, size)
-                    paint.getRunAdvance(p.chars, i, next, i, next, p.level[i] % 2 != 0, next).roundToInt()
+                    val words = faces[face].shape(p.chars, i, next, p.level[i] % 2 != 0)
+                    add(Segment(face, p.level[i], words, faces[face].dots(words.sumOf { it.advance }, size)))
                 }
             }
-            if (face != HIDDEN) add(Segment(i, next, face, p.level[i], advance))
             i = next
         }
-    }
-
-    private fun use(face: Int, size: Int) {
-        paint.typeface = faces[face].typeface
-        paint.textSize = size.toFloat()
     }
 
     private fun advance(p: Paragraph, start: Int, end: Int, size: Int) = segments(p, start, end, size).sumOf { it.advance }
@@ -179,54 +159,40 @@ internal class TextLayout(
         val up = ceil(used.maxOf { it.ascent } * size).toInt()
         val down = ceil(used.maxOf { it.descent } * size).toInt()
         val arabic = used.any { it.arabic }
-        val order = visualOrder(segments)
 
-        // Ordinary ink stays within two sizes of the origin.
-        var margin = size * 3 + 8
-        for (attempt in 0..2) {
-            val left = window?.first ?: -margin
-            val right = window?.last?.plus(1) ?: (advance + margin)
-            val bitmap = Bitmap.createBitmap(right - left, margin * 2, Bitmap.Config.ALPHA_8)
-            bitmap.density = Bitmap.DENSITY_NONE
-            val canvas = Canvas(bitmap)
-            canvas.translate(-left.toFloat(), margin.toFloat())
-            // Not Paint.textSkewX, which slants each glyph alone and tears stepped Nastaliq joins apart.
-            if (style.italic) canvas.skew(ITALIC_SKEW, 0f)
-            var x = 0
-            for (s in order) {
-                if (s.face == BOX) canvas.drawBox(x, s.advance, size)
-                else {
-                    use(s.face, size)
-                    canvas.drawTextRun(
-                        p.chars, s.start, s.end - s.start, s.start, s.end - s.start, x.toFloat(), 0f,
-                        s.level % 2 != 0, paint,
-                    )
-                }
-                x += s.advance
-            }
-            val dots = ByteArray(bitmap.byteCount)
-            bitmap.copyPixelsToBuffer(ByteBuffer.wrap(dots))
-            val stride = bitmap.rowBytes
-            val w = bitmap.width
-            val h = bitmap.height
-            bitmap.recycle()
-
-            var x0 = w; var x1 = -1; var y0 = h; var y1 = -1
-            for (y in 0 until h) for (dx in 0 until w) if (dots[y * stride + dx] < 0) { // alpha >= 128
-                if (dx < x0) x0 = dx
-                if (dx > x1) x1 = dx
-                if (y < y0) y0 = y
-                y1 = y
-            }
-            if (x1 < 0) return Line(MonoBitmap(0, 0), 0, 0, advance, p.rtl, up, down, arabic)
-            // Ink this close to the edge may go on beyond it, after a gap between stacked marks.
-            val cut = y0 < size || y1 >= h - size || window == null && (x0 < size || x1 >= w - size)
-            if (cut && attempt < 2) { margin *= 2; continue }
-            val ink = MonoBitmap(x1 - x0 + 1, y1 - y0 + 1)
-            for (y in y0..y1) for (dx in x0..x1) if (dots[y * stride + dx] < 0) ink[dx - x0, y - y0] = true
-            return Line(ink, x0 + left, y0 - margin, advance, p.rtl, up, down, arabic, cut)
+        val placed = mutableListOf<Ink>()
+        fun place(ink: Ink, x: Int, y: Int) {
+            if (ink.bits.height == 0 || window != null && (x + ink.left > window.last || x + ink.left + ink.bits.width <= window.first)) return
+            placed += Ink(ink.bits, x + ink.left, y + ink.top)
         }
-        error("unreachable")
+        var x = 0
+        for (s in visualOrder(segments)) {
+            if (s.face == BOX) place(box(s.advance, size), x, 0)
+            val face = faces.getOrNull(s.face)
+            var pen = 0
+            for (word in s.words) {
+                for (i in word.glyphs.indices) {
+                    val y = face!!.dots(word.y[i], size)
+                    // The whole line leans, not each glyph alone, or stepped Nastaliq joins would tear apart.
+                    val lean = if (style.italic) floor(y * LEAN + 0.5).toInt() else 0
+                    place(face.ink(word.glyphs[i], size, style.italic), x + face.dots(pen + word.x[i], size) + lean, -y)
+                }
+                pen += word.advance
+            }
+            x += s.advance
+        }
+        if (placed.isEmpty()) return Line(MonoBitmap(0, 0), 0, 0, advance, p.rtl, up, down, arabic)
+
+        // Ordinary ink stays within two sizes of the baseline; endless stacked marks would fill the memory.
+        val farthest = 12 * size + 32
+        val left = max(placed.minOf { it.left }, window?.first ?: Int.MIN_VALUE)
+        val right = min(placed.maxOf { it.left + it.bits.width }, window?.last?.plus(1) ?: Int.MAX_VALUE)
+        val top = placed.minOf { it.top }
+        val bottom = placed.maxOf { it.top + it.bits.height }
+        val shownTop = top.coerceIn(-farthest, farthest - 1)
+        val ink = MonoBitmap(right - left, bottom.coerceIn(shownTop + 1, farthest) - shownTop)
+        for (part in placed) ink.draw(part.bits, part.left - left, part.top - shownTop)
+        return Line(ink, left, shownTop, advance, p.rtl, up, down, arabic, cut = top < -farthest || bottom > farthest)
     }
 
     /** Bidi rule L2: reverse every run of this level or higher, from the highest level down to 1. */
@@ -244,16 +210,17 @@ internal class TextLayout(
         return order
     }
 
-    private fun Canvas.drawBox(x: Int, advance: Int, size: Int) {
+    /** Stands for a character that no font has. */
+    private fun box(advance: Int, size: Int): Ink {
         val t = max(1, size / 16)
-        val left = x + t
-        val right = max(left + 1, x + advance - t)
-        val top = -(size * 7 / 10)
-        fun rect(l: Int, t: Int, r: Int, b: Int) = drawRect(l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), paint)
-        rect(left, top, right, top + t)
-        rect(left, -t, right, 0)
-        rect(left, top, left + t, 0)
-        rect(right - t, top, right, 0)
+        val bits = MonoBitmap(max(1, advance - 2 * t), size * 7 / 10)
+        with(bits) {
+            fill(0, 0, width, t)
+            fill(0, height - t, width, height)
+            fill(0, 0, t, height)
+            fill(width - t, 0, width, height)
+        }
+        return Ink(bits, t, -bits.height)
     }
 
     private fun end(p: Paragraph): Int {

@@ -1,58 +1,43 @@
 package com.receiptdesigner.render
 
 import android.content.res.AssetManager
-import android.graphics.Typeface
+import android.util.LruCache
 import com.receiptdesigner.model.FontId
-import java.nio.ByteBuffer
 import java.util.BitSet
 
-/**
- * One bundled font file. Coverage and line metrics come from the file itself: Paint.hasGlyph also
- * says yes for system fallback fonts, and Paint.FontMetrics has changed between Android versions.
- */
+/** One bundled font. Coverage and line metrics come from the file, never from Android. */
 internal class Face(assets: AssetManager, name: String, val arabic: Boolean) {
-    val typeface: Typeface = Typeface.createFromAsset(assets, "fonts/$name.ttf")
-    val coverage: BitSet
+    private val file = FontFile(assets.open("fonts/$name.ttf").use { it.readBytes() })
+    private val shaper = Shaper(file, arabic)
+    val coverage: BitSet = file.coverage
     /** Line extent above and below the baseline, as a fraction of the text size. */
-    val ascent: Float
-    val descent: Float
+    val ascent = file.s16(file.table("hhea") + 4) / file.unitsPerEm.toFloat()
+    val descent = -file.s16(file.table("hhea") + 6) / file.unitsPerEm.toFloat()
 
-    init {
-        val file = ByteBuffer.wrap(assets.open("fonts/$name.ttf").use { it.readBytes() })
-        fun u16(at: Int) = file.getShort(at).toInt() and 0xFFFF
-        val tables = (0 until u16(4)).associate { i ->
-            val at = 12 + 16 * i
-            String(file.array(), at, 4, Charsets.US_ASCII) to file.getInt(at + 8)
-        }
-        val unitsPerEm = u16(tables.getValue("head") + 18).toFloat()
-        ascent = file.getShort(tables.getValue("hhea") + 4) / unitsPerEm
-        descent = -file.getShort(tables.getValue("hhea") + 6) / unitsPerEm
+    private val dots = LruCache<Triple<Int, Int, Boolean>, Ink>(2_000)
 
-        val cmap = tables.getValue("cmap")
-        val subtables = (0 until u16(cmap + 2)).map { cmap + file.getInt(cmap + 4 + 8 * it + 4) }
-        val full = subtables.firstOrNull { u16(it) == 12 }
-        coverage = BitSet()
-        if (full != null) {
-            for (i in 0 until file.getInt(full + 12)) {
-                val group = full + 16 + 12 * i
-                coverage.set(file.getInt(group), file.getInt(group + 4) + 1)
-            }
-        } else {
-            val table = subtables.first { u16(it) == 4 }
-            val segments = u16(table + 6) / 2
-            for (i in 0 until segments) {
-                val end = u16(table + 14 + 2 * i)
-                val start = u16(table + 16 + 2 * segments + 2 * i)
-                val delta = u16(table + 16 + 4 * segments + 2 * i)
-                val rangeAt = table + 16 + 6 * segments + 2 * i
-                val range = u16(rangeAt)
-                for (c in start..end) {
-                    val glyph = if (range == 0) c + delta else u16(rangeAt + range + 2 * (c - start))
-                    if (glyph and 0xFFFF != 0) coverage.set(c)
-                }
-            }
-        }
+    /** The dots of one glyph. */
+    fun ink(glyph: Int, size: Int, italic: Boolean): Ink {
+        val key = Triple(glyph, size, italic)
+        return dots.get(key) ?: rasterize(file.outline(glyph), size.toDouble() / file.unitsPerEm, italic).also { dots.put(key, it) }
     }
+
+    /** Shaped words and spaces of a text of one direction, from left to right. */
+    fun shape(chars: CharArray, start: Int, end: Int, rtl: Boolean): List<Shaped> {
+        val words = mutableListOf<Shaped>()
+        var i = start
+        while (i < end) {
+            val from = i++
+            if (!isSpace(chars[from])) while (i < end && !isSpace(chars[i])) i++
+            words += shaper.shape(String(chars, from, i - from), rtl)
+        }
+        return if (rtl) words.asReversed() else words
+    }
+
+    /** Font units to dots. */
+    fun dots(units: Int, size: Int): Int = Math.floorDiv(2L * units * size + file.unitsPerEm, 2L * file.unitsPerEm).toInt()
+
+    private fun isSpace(c: Char) = c == ' ' || c in '\u2000'..'\u200A' || c == '\u3000'
 }
 
 internal class Fonts(assets: AssetManager) {
