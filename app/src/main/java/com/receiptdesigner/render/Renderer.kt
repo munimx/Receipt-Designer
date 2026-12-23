@@ -64,7 +64,7 @@ class Renderer(private val assets: AssetManager) {
     }
 
     /** [content] has its placeholders filled in already. */
-    private data class BlockKey(val content: Content, val style: Style, val width: Int)
+    private data class BlockKey(val content: Content, val style: Style, val width: Int, val amount: Boolean)
 
     private class Placed(val row: Int, val cell: Cell, val left: Int, val right: Int, val top: Int, val block: Block) {
         var bottom = 0
@@ -128,9 +128,10 @@ class Renderer(private val assets: AssetManager) {
             if (cell.content == content) warn(WarningKind.CODE_INVALID, "")
             return Block.EMPTY
         }
-        // R6: amounts are never clipped.
-        val amount = style.overflow == Overflow.CLIP && cell.content is Content.Text && values.isAmount(cell.content.text)
-        val key = BlockKey(content, if (amount) style.copy(overflow = Overflow.SHRINK) else style, width)
+        // R6: amounts are never clipped, and shrink before they wrap.
+        val amount = cell.content is Content.Text && values.isAmount(cell.content.text)
+        val clipped = amount && style.overflow == Overflow.CLIP
+        val key = BlockKey(content, if (clipped) style.copy(overflow = Overflow.SHRINK) else style, width, amount)
         val block = blocks.get(key) ?: make(key).also { blocks.put(key, it) }
         block.warnings.forEach { (kind, detail) -> warn(kind, detail) }
         return block
@@ -138,7 +139,7 @@ class Renderer(private val assets: AssetManager) {
 
     private fun make(key: BlockKey): Block = when (val content = key.content) {
         Content.Empty -> Block.EMPTY
-        is Content.Text -> TextLayout(fonts, key.style, key.width).layout(content.text)
+        is Content.Text -> TextLayout(fonts, key.style, key.width, keepNumbers = key.amount).layout(content.text)
         is Content.Image -> imageBlock(content.png, key.width)
         is Content.Qr -> qrBlock(content.value, key.width)
         is Content.Barcode -> barcodeBlock(content, key.width)

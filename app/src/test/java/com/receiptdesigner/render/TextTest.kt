@@ -122,6 +122,30 @@ class TextTest {
         ).kinds)
     }
 
+    @Test fun `a wrapped amount shrinks before it is split`() {
+        fun shown(text: String, style: Style, paid: String = "12345600") = renderer.render(
+            template(listOf(80), row(text(text, style = style)), fields = listOf(Field("paid", type = FieldType.MONEY))),
+            ReceiptData(values = mapOf("paid" to paid)),
+        ).bitmap
+        val wrap = Style(sizeDots = 40, minSizeDots = 12)
+        assertEquals(shown("{paid}", wrap.copy(overflow = Overflow.SHRINK)), shown("{paid}", wrap))
+        assertEquals("words may still wrap", 2, shown("Rs {paid}", wrap).bands())
+        assertEquals("a short amount keeps its size", shown("5", wrap), shown("{paid}", wrap, "500"))
+    }
+
+    @Test fun `typed phone numbers and dates keep their order after Urdu words`() {
+        fun shown(text: String, phone: String = "") = renderer.render(
+            template(listOf(384), row(text(text)), fields = listOf(Field("phone"))), ReceiptData(values = mapOf("phone" to phone)),
+        ).bitmap
+        for (number in listOf("0300-1234567", "0300 1234567", "+92 300 1234567", "23-12-2026", "۲۳-۱۲-۲۰۲۶", "۰۳۰۰ ۱۲۳۴۵۶۷")) {
+            val ordered = shown("فون {phone} پر", number)
+            assertEquals(number, ordered, shown("فون $number پر"))
+            assertEquals("$number inside a value", shown("فون \u2066$number\u2069 پر"), shown("{phone}", "فون $number پر"))
+        }
+        // After a Latin word the plain order is already right, and the word keeps its place.
+        assertEquals(shown("فون {phone}", "Tel 0300-1234567"), shown("فون Tel 0300-1234567"))
+    }
+
     @Test fun `ink is whole in the tightest cell that holds it`() {
         for (font in FontId.entries) for (style in listOf(
             Style(font), Style(font, bold = true, italic = true, sizeDots = 40), Style(font, italic = true, sizeDots = 13),

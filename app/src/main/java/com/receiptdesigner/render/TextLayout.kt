@@ -26,7 +26,11 @@ private const val ITALIC_SKEW = -0.25f
  * draws single runs whose font is already known to have every character. Each line is drawn once
  * into a scratch bitmap, and fitting is decided on the dots found there, not on font metrics.
  */
-internal class TextLayout(fonts: Fonts, private val style: Style, private val width: Int) {
+internal class TextLayout(
+    fonts: Fonts, private val style: Style, private val width: Int,
+    /** Wrapped text shrinks before a number in it is split over two lines. */
+    private val keepNumbers: Boolean = false,
+) {
     private val faces = fonts.faces(style.font, style.bold)
     private val warnings = LinkedHashSet<Pair<WarningKind, String>>()
     private val paint = Paint().apply {
@@ -53,7 +57,7 @@ internal class TextLayout(fonts: Fonts, private val style: Style, private val wi
         if (text.length > MAX_TEXT_CHARS) warnings += WarningKind.DOES_NOT_FIT to ""
         val paragraphs = clean(text.take(MAX_TEXT_CHARS)).split('\n').map(::paragraph)
         val lines = when (style.overflow) {
-            Overflow.WRAP -> wrap(paragraphs, style.sizeDots)
+            Overflow.WRAP -> wrap(paragraphs, if (keepNumbers) sizeForNumbers(paragraphs) else style.sizeDots)
             Overflow.SHRINK -> shrink(paragraphs)
             Overflow.CLIP -> lines(paragraphs) { clip(it, style.sizeDots) }.orEmpty()
         }
@@ -284,6 +288,24 @@ internal class TextLayout(fonts: Fonts, private val style: Style, private val wi
             }
         }
         return wrap(paragraphs, min(style.sizeDots, style.minSizeDots))
+    }
+
+    /** The largest size at which each word with a digit fits on one line, or the minimum size. */
+    private fun sizeForNumbers(paragraphs: List<Paragraph>): Int {
+        var size = style.sizeDots
+        for (p in paragraphs) {
+            var at = 0
+            while (at < p.chars.size) {
+                val start = at
+                while (at < p.chars.size && !isBreak(p.chars[at])) at++
+                if ((start until at).any { p.chars[it].isDigit() }) {
+                    while (size > style.minSizeDots &&
+                        (advance(p, start, at, size) > limit(size) || draw(p, start, at, size).ink.width > width)) size--
+                }
+                at++
+            }
+        }
+        return size
     }
 
     private fun wrap(paragraphs: List<Paragraph>, size: Int): List<Line> = buildList {
