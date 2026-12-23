@@ -1,0 +1,225 @@
+<resources>
+    <string name="editor_plain" translatable="false">%1$s</string>
+    <string name="editor_missing">This template no longer exists.</string>
+    <string name="editor_load_failed">This template could not be opened.</string>
+    <string name="editor_save_failed">The last changes could not be saved. Check that the phone has free space.</string>
+    <string name="editor_leave_anyway">Leave anyway</string>
+    <string name="editor_too_big">This receipt is too big to show.</string>
+
+    <string name="editor_grid">Grid</string>
+    <string name="editor_preview">Preview</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_more_actions">Fields and paper</string>
+    <string name="editor_fill_print">Fill and print</string>
+    <string name="editor_fields">Fields</string>
+    <string name="editor_paper">Paper width</string>
+    <string name="editor_start_hint">Tap a cell to change it. Tap a letter or a number for a whole column or row.</string>
+    <string name="editor_add_row">Add row</string>
+
+    <string name="editor_column_header">Column %1$s, %2$d dots wide</string>
+    <string name="editor_row_header">Row %1$d</string>
+    <string name="editor_row_header_repeating">Row %1$d, repeats for every item</string>
+    <string name="editor_cell_named">%1$s: %2$s</string>
+    <string name="editor_drag_column">%1$s: %2$d dots, %3$s: %4$d dots</string>
+    <string name="editor_drag_row">Row %1$d: at least %2$d dots</string>
+    <string name="editor_drag_row_content">Row %1$d: %2$d dots, the content needs this</string>
+
+    <string name="editor_tab_content">Content</string>
+    <string name="editor_tab_style">Style</string>
+    <string name="editor_tab_layout">Layout</string>
+    <string name="editor_fold">Hide the panel</string>
+    <string name="editor_unfold">Show the panel</string>
+    <string name="editor_mixed">Mixed</string>
+    <string name="editor_label_mixed">%1$s: Mixed</string>
+    <string name="editor_between">%1$d to %2$d</string>
+    <string name="editor_less">%1$s: less</string>
+    <string name="editor_more">%1$s: more</string>
+
+    <string name="editor_only_merged">There are only merged cells here. Tap one of them to change it.</string>
+    <string name="editor_contains">Show</string>
+    <string name="editor_kind_empty">Empty</string>
+    <string name="editor_kind_text">Text</string>
+    <string name="editor_kind_image">Picture</string>
+    <string name="editor_kind_qr">QR code</string>
+    <string name="editor_kind_barcode">Barcode</string>
+    <string name="editor_kind_line">Line</string>
+    <string name="editor_kind_pixels">Drawing</string>
+    <string name="editor_importing">Adding the picture</string>
+    <string name="editor_text">Text</string>
+    <string name="editor_qr_value">Text or link in the QR code</string>
+    <string name="editor_barcode_value">Value of the barcode</string>
+    <string name="editor_mixed_text">The selected cells differ. Typing replaces all of them.</string>
+    <string name="editor_text_limit">%1$d of %2$d characters</string>
+    <string name="editor_insert_field">Insert field</string>
+    <string name="editor_manage_fields">Manage fields</string>
+    <string name="editor_format">Format</string>
+    <string name="editor_bar_height">Height of the bars in dots</string>
+    <string name="editor_code128" translatable="false">Code 128</string>
+    <string name="editor_code39" translatable="false">Code 39</string>
+    <string name="editor_ean13" translatable="false">EAN-13</string>
+    <string name="editor_ean8" translatable="false">EAN-8</string>
+    <string name="editor_upca" translatable="false">UPC-A</string>
+    <string name="editor_itf" translatable="false">ITF</string>
+    <string name="editor_code128_hint">Takes English letters, digits and signs.</string>
+    <string name="editor_code39_hint">Takes capital letters, digits and - . $ / + % or a space.</string>
+    <string name="editor_ean13_hint">Takes 12 or 13 digits.</string>
+    <string name="editor_ean8_hint">Takes 7 or 8 digits.</string>
+    <string name="editor_upca_hint">Takes 11 or 12 digits.</string>
+    <string name="editor_itf_hint">Takes an even number of digits.</string>
+    <string name="editor_thickness">Thickness in dots</string>
+    <string name="editor_dashed">Dashed</string>
+    <string name="editor_change_picture">Change picture</string>
+    <string name="editor_edit_drawing">Edit drawing</string>
+    <string name="editor_art_size">%1$d by %2$d dots</string>
+
+    <string name="editor_item_name">Item name</string>
+    <string name="editor_item_qty">Item quantity</string>
+    <string name="editor_item_price">Item price</string>
+    <string name="editor_item_total">Item total</string>
+    <string name="editor_receipt_no">Receipt number</string>
+    <string name="editor_date">Date</string>
+    <string name="editor_time">Time</string>
+    <string name="editor_subtotal">Total of all items</string>
+
+    <string name="editor_size">Text size in dots</string>
+    <string name="editor_bold">Bold</string>
+    <string name="editor_italic">Italic</string>
+    <string name="editor_underline">Underline</string>
+    <string name="editor_invert">White on black</string>
+    <string name="editor_halign">Left to right</string>
+    <string name="editor_valign">Top to bottom</string>
+    <string name="editor_left">Left</string>
+    <string name="editor_center">Center</string>
+    <string name="editor_right">Right</string>
+    <string name="editor_top">Top</string>
+    <string name="editor_middle">Middle</string>
+    <string name="editor_bottom">Bottom</string>
+    <string name="editor_font">Font</string>
+    <string name="editor_sans">Sans</string>
+    <string name="editor_mono">Mono</string>
+    <string name="editor_nastaliq">Nastaliq</string>
+    <string name="editor_overflow">When the text is too long</string>
+    <string name="editor_wrap">New line</string>
+    <string name="editor_shrink">Shrink</string>
+    <string name="editor_clip">Cut off</string>
+    <string name="editor_overflow_hint">Shrink makes the text smaller, down to the smallest size, and then starts a new line. Amounts are never cut off.</string>
+    <string name="editor_min_size">Smallest size in dots</string>
+    <string name="editor_padding">Space inside the cell, in dots</string>
+    <string name="editor_borders">Border thickness, in dots</string>
+
+    <string name="editor_row_title">Row %1$d</string>
+    <string name="editor_rows_title">Rows %1$d to %2$d</string>
+    <string name="editor_row_height">Least height in dots</string>
+    <string name="editor_row_height_hint">The row grows when its content needs more.</string>
+    <string name="editor_repeats">Repeat for every item</string>
+    <string name="editor_repeats_hint">A repeating row prints once for each item sold.</string>
+    <string name="editor_insert_above">Row above</string>
+    <string name="editor_insert_below">Row below</string>
+    <string name="editor_move_up">Move up</string>
+    <string name="editor_move_down">Move down</string>
+    <string name="editor_delete_row">Delete row</string>
+    <string name="editor_delete_rows">Delete rows</string>
+    <string name="editor_column_title">Column %1$s</string>
+    <string name="editor_columns_title">Columns %1$s to %2$s</string>
+    <string name="editor_column_width">Width in dots</string>
+    <string name="editor_column_width_hint">The dots come from column %1$s. From %2$d to %3$d.</string>
+    <string name="editor_one_column_hint">To set a width, tap the letter of one column.</string>
+    <string name="editor_only_column_hint">The only column fills the paper: %1$d dots.</string>
+    <string name="editor_insert_left">Column on the left</string>
+    <string name="editor_insert_right">Column on the right</string>
+    <string name="editor_move_left">Move left</string>
+    <string name="editor_move_right">Move right</string>
+    <string name="editor_delete_column">Delete column</string>
+    <string name="editor_delete_columns">Delete columns</string>
+    <string name="editor_cells_title">Selected cells</string>
+    <string name="editor_merge">Merge</string>
+    <string name="editor_split">Split</string>
+
+    <string name="editor_no_repeat">A cell merged across rows is in the way. Split it first.</string>
+    <string name="editor_no_move">A merged cell is in the way. Split it first.</string>
+    <string name="editor_too_many_rows">A template can have at most %1$d rows.</string>
+    <string name="editor_no_insert_column">Column %1$s is too narrow to share its space. Make it at least %2$d dots wide first.</string>
+    <string name="editor_no_delete_column">A template needs at least one column.</string>
+    <string name="editor_no_merge_one">Select two or more cells to merge. Touch and hold a cell, then drag.</string>
+    <string name="editor_no_merge_repeat">Cells cannot be merged across a repeating row.</string>
+    <string name="editor_no_split">There is no merged cell here to split.</string>
+
+    <string name="editor_paper_hint">The columns are resized to fill the new width.</string>
+    <string name="editor_paper_58">58 mm, 384 dots</string>
+    <string name="editor_paper_80">80 mm, 576 dots</string>
+    <string name="editor_paper_custom">Another width</string>
+    <string name="editor_paper_width">Width in dots</string>
+    <string name="editor_paper_invalid">Use a multiple of 8, from 8 to %1$d.</string>
+    <string name="editor_paper_columns">The %1$d columns need at least %2$d dots. Delete a column or choose wider paper.</string>
+
+    <string name="editor_receipt_fields">Receipt fields</string>
+    <string name="editor_receipt_fields_hint">Filled in once for each receipt.</string>
+    <string name="editor_item_fields">Item fields</string>
+    <string name="editor_item_fields_hint">Filled in for every item. Name, quantity and price are already there.</string>
+    <string name="editor_add_receipt_field">Add receipt field</string>
+    <string name="editor_add_item_field">Add item field</string>
+    <string name="editor_too_many_fields">A template can have at most %1$d fields.</string>
+    <string name="editor_new_field">New field</string>
+    <string name="editor_edit_field">Edit field</string>
+    <string name="editor_delete_field">Delete field</string>
+    <string name="editor_delete_field_ask">Delete this field?</string>
+    <string name="editor_discard_ask">Discard your changes?</string>
+    <string name="editor_discard">Discard</string>
+    <string name="editor_field_label">Label</string>
+    <string name="editor_field_label_hint">The name shown when you fill in a receipt.</string>
+    <string name="editor_field_key">Key</string>
+    <string name="editor_field_key_hint">Write {%1$s} in a cell to print it.</string>
+    <string name="editor_field_type">Type</string>
+    <string name="editor_type_text">Text</string>
+    <string name="editor_type_number">Number</string>
+    <string name="editor_type_money">Money</string>
+    <string name="editor_type_date">Date</string>
+    <string name="editor_type_required">%1$s, required</string>
+    <string name="editor_default">Usual value</string>
+    <string name="editor_default_hint">Already filled in on a new receipt. May be empty.</string>
+    <string name="editor_default_money">Use whole rupees, such as 1500.</string>
+    <string name="editor_default_number">Use digits only, such as 12 or 2.5.</string>
+    <string name="editor_pick_date">Choose a date</string>
+    <string name="editor_clear">Clear</string>
+    <string name="editor_required">Required</string>
+    <string name="editor_required_hint">A receipt cannot print while this is empty.</string>
+    <string name="editor_key_empty">Enter a key.</string>
+    <string name="editor_key_invalid">Start with an English letter. Use only English letters, digits and _.</string>
+    <string name="editor_key_reserved">The app already uses this key. Choose another.</string>
+    <string name="editor_key_taken">Another field has this key.</string>
+    <plurals name="editor_field_uses">
+        <item quantity="one">%1$d cell shows it. That cell must be changed before you can print.</item>
+        <item quantity="other">%1$d cells show it. Those cells must be changed before you can print.</item>
+    </plurals>
+
+    <string name="editor_case_sample">Sample</string>
+    <string name="editor_case_long_name">Long name</string>
+    <string name="editor_case_large_total">Large total</string>
+    <string name="editor_case_many_items">50 items</string>
+    <string name="editor_case_empty_fields">Empty fields</string>
+    <string name="editor_case_all">All together</string>
+    <string name="editor_no_warnings">No problems found.</string>
+    <plurals name="editor_warnings">
+        <item quantity="one">%1$d problem</item>
+        <item quantity="other">%1$d problems</item>
+    </plurals>
+    <string name="editor_all_warnings">Show all %1$d</string>
+    <string name="editor_fewer_warnings">Show fewer</string>
+    <string name="editor_show_cell">Show the cell</string>
+    <string name="editor_blocks_printing">Stops printing</string>
+    <string name="editor_only_warning">Warning</string>
+
+    <string name="editor_draw_title">Drawing</string>
+    <string name="editor_draw">Draw</string>
+    <string name="editor_erase">Erase</string>
+    <string name="editor_zoom_in">Zoom in</string>
+    <string name="editor_zoom_out">Zoom out</string>
+    <string name="editor_draw_size">%1$d x %2$d</string>
+    <string name="editor_draw_area">Drawing area, %1$d by %2$d dots</string>
+    <string name="editor_size_title">Size of the drawing</string>
+    <string name="editor_width_dots">Width in dots</string>
+    <string name="editor_height_dots">Height in dots</string>
+    <string name="editor_size_room">The cell has room for a width of %1$d dots.</string>
+    <string name="editor_size_hint">A smaller size cuts off the right and the bottom.</string>
+</resources>
