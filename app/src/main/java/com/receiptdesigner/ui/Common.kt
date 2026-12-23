@@ -2,7 +2,7 @@ package com.receiptdesigner.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -11,26 +11,45 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.receiptdesigner.R
 import com.receiptdesigner.render.MonoBitmap
 import com.receiptdesigner.render.RenderWarning
 import com.receiptdesigner.render.WarningKind
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Android refuses to draw a bitmap above 100 MB, which a long, wide receipt would be in one piece. */
+private const val TILE_ROWS = 2048
 
 /** The exact dots that will print, scaled with no smoothing (P1). Draws nothing for an empty receipt. */
 @Composable
 fun ReceiptImage(bitmap: MonoBitmap, modifier: Modifier = Modifier) {
     if (bitmap.height == 0) return
-    val image = remember(bitmap) { bitmap.toBitmap().asImageBitmap() }
-    Image(
-        image,
-        contentDescription = stringResource(R.string.receipt_preview, bitmap.width, bitmap.height),
-        modifier = modifier.aspectRatio(bitmap.width.toFloat() / bitmap.height),
-        contentScale = ContentScale.FillBounds,
-        filterQuality = FilterQuality.None,
-    )
+    val tiles = remember(bitmap) {
+        (0 until bitmap.height step TILE_ROWS).map { bitmap.toBitmap(it, min(TILE_ROWS, bitmap.height - it)).asImageBitmap() }
+    }
+    val description = stringResource(R.string.receipt_preview, bitmap.width, bitmap.height)
+    Canvas(
+        modifier.aspectRatio(bitmap.width.toFloat() / bitmap.height).semantics { contentDescription = description; role = Role.Image },
+    ) {
+        // Whole pixels, so that no hairline shows between two tiles.
+        fun edge(row: Int) = (row * size.height / bitmap.height).roundToInt()
+        tiles.forEachIndexed { i, tile ->
+            val top = i * TILE_ROWS
+            drawImage(
+                tile, dstOffset = IntOffset(0, edge(top)),
+                dstSize = IntSize(size.width.roundToInt(), edge(top + tile.height) - edge(top)), filterQuality = FilterQuality.None,
+            )
+        }
+    }
 }
 
 @Composable
