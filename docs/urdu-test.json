@@ -1,0 +1,362 @@
+{
+ "id": "6f1c1e0a-3c55-4c8e-9a57-5b6f0f3d1a01",
+ "name": "Urdu test",
+ "paperWidth": 384,
+ "columns": [
+  384
+ ],
+ "rows": [
+  {
+   "id": "2214a57f-053c-40eb-ba98-8d97a1e7705f",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "Nastaliq"
+     },
+     "style": {
+      "sizeDots": 20,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "bold": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "e3431039-a8fd-4b95-9b63-a7a92132a01e",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "بسم اللہ الرحمن الرحیم"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "nastaliq",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "82eb2543-2af4-4c96-af93-8d5b303dcda7",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "معیار ہماری پہچان"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "nastaliq",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ea6fb8f2-f323-4818-b6dc-e45d702a242f",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "خریداری کا شکریہ، دوبارہ تشریف لائیں۔"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "nastaliq",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "09eb5bd6-0679-4a31-a762-38d412275795",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "کل رقم: Rs 12,500 صرف"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "nastaliq",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "832a1d37-1c4b-47e0-8ec2-6e9302c2145c",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "فون 0300-1234567 پر رابطہ کریں"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "nastaliq",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ba0c5ec2-25bc-4cd9-855b-170176520ab8",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "چائے پتی، گھی، ٹماٹر، ڈبل روٹی، پنیر، قہوہ"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "nastaliq",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "716fc626-d5b6-44fd-b483-1f2e0625a8fb",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "تاریخ ۲۴-۱۲-۲۰۲۶"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "nastaliq",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ecb0bd15-ca8c-4037-8d05-4e5b92aa7295",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "Sans"
+     },
+     "style": {
+      "sizeDots": 20,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "bold": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "7f087a1e-9c87-463c-a16d-b7322af72087",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "بسم اللہ الرحمن الرحیم"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "sans",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "82818776-59b3-4bc2-a720-b127ddf45295",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "معیار ہماری پہچان"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "sans",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "b93f1972-21b0-434f-9076-bc3263b4d583",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "خریداری کا شکریہ، دوبارہ تشریف لائیں۔"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "sans",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "b1e42e85-d6a2-40dd-a59a-1ee609b7be9e",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "کل رقم: Rs 12,500 صرف"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "sans",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "50d36260-2847-4c85-a5bd-fc6cace08d7f",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "فون 0300-1234567 پر رابطہ کریں"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "sans",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "9b36fbe5-afb7-4701-9962-ef6a88a1ee29",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "چائے پتی، گھی، ٹماٹر، ڈبل روٹی، پنیر، قہوہ"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "sans",
+      "hAlign": "right"
+     }
+    }
+   ]
+  },
+  {
+   "id": "c4412512-4ead-45b3-acfb-1d4f6e5b0501",
+   "cells": [
+    {
+     "column": 0,
+     "content": {
+      "text": "تاریخ ۲۴-۱۲-۲۰۲۶"
+     },
+     "style": {
+      "sizeDots": 30,
+      "padding": {
+       "left": 2,
+       "top": 4,
+       "right": 2,
+       "bottom": 4
+      },
+      "font": "sans",
+      "hAlign": "right"
+     }
+    }
+   ]
+  }
+ ],
+ "fields": [],
+ "schemaVersion": 1
+}

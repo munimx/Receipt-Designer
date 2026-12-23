@@ -16,7 +16,8 @@ Everything here needs a real phone or printer. Do parts A and B on both phones.
 5. Close the app from the recent-apps screen and open it again. Your changes are still there.
 6. In the editor, scroll by swiping on the row numbers, then resize a row by dragging the line under its number.
    Both work with a normal finger.
-7. Have someone who reads Urdu check the preview of the **Urdu** receipt, in both Urdu fonts.
+7. Copy `docs/urdu-test.json` to the phone, import it on the first screen (folder icon) and open its preview.
+   Have someone who reads Urdu check every line, in both fonts. In part B, print it too.
 
 ## B. With the printer
 1. Switch the printer on. Pair it in the phone's Bluetooth settings (the PIN is usually 0000 or 1234).
