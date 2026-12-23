@@ -89,7 +89,10 @@ private fun simpleToken() = Template(
 )
 
 private val TEXT = Style(sizeDots = 22, padding = Edges(2, 2, 2, 2))
-private val NUMBER = TEXT.copy(hAlign = HAlign.RIGHT, overflow = Overflow.SHRINK, minSizeDots = 14)
+// The wider left padding keeps large amounts in neighbouring columns apart.
+private val NUMBER = TEXT.copy(
+    hAlign = HAlign.RIGHT, overflow = Overflow.SHRINK, minSizeDots = 14, padding = Edges(8, 2, 2, 2),
+)
 private val HEADLINE = TEXT.copy(bold = true, hAlign = HAlign.CENTER, overflow = Overflow.SHRINK, minSizeDots = 22)
 
 private fun cell(column: Int, span: Int, text: String, style: Style) =
