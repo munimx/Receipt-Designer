@@ -1,0 +1,54 @@
+package com.receiptdesigner.storage
+
+import com.receiptdesigner.model.ReceiptData
+import com.receiptdesigner.model.Template
+import kotlinx.coroutines.flow.Flow
+
+data class TemplateSummary(val id: String, val name: String, val updatedAt: Long)
+
+data class HistoryEntry(val id: Long, val templateName: String, val receiptNo: String, val sentAt: Long)
+
+/** The chosen printer. [address] is empty until one is picked. */
+data class PrinterSettings(
+    val address: String = "",
+    val name: String = "",
+    val paperWidth: Int = 384,
+    /** Dots fed after the receipt so it clears the tear bar. */
+    val endFeed: Int = 96,
+    val autoCut: Boolean = false,
+)
+
+/** Everything the app keeps on the phone. Suspend functions are main-safe. */
+interface Repository {
+    val templates: Flow<List<TemplateSummary>>
+    /** Null when missing. Throws InvalidTemplateException if the stored JSON is unusable. */
+    suspend fun template(id: String): Template?
+    suspend fun save(template: Template)
+    suspend fun rename(id: String, name: String)
+    /** Copies under a new id and returns it. */
+    suspend fun duplicate(id: String, newName: String): String
+    /** Also removes the template's draft. History keeps its own copies. */
+    suspend fun delete(id: String)
+
+    /** The half-filled form for a template. */
+    suspend fun draft(templateId: String): ReceiptData?
+    suspend fun saveDraft(templateId: String, data: ReceiptData)
+    suspend fun clearDraft(templateId: String)
+
+    /** Newest first, at most 50. */
+    val history: Flow<List<HistoryEntry>>
+    /** Stores snapshots so a reprint is identical, and drops all but the newest 50. */
+    suspend fun addHistory(template: Template, data: ReceiptData, sentAt: Long)
+    suspend fun historyReceipt(id: Long): Pair<Template, ReceiptData>?
+
+    val printerSettings: Flow<PrinterSettings>
+    suspend fun savePrinterSettings(settings: PrinterSettings)
+
+    /** The number the next receipt will carry, starting at 1. */
+    val nextReceiptNo: Flow<Long>
+    /** Moves the counter on, once a receipt was sent. */
+    suspend fun advanceReceiptNo()
+
+    /** Adds the starter templates on first launch only. */
+    suspend fun seedStarters()
+}

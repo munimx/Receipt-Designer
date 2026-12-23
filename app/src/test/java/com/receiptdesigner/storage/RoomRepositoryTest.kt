@@ -1,0 +1,176 @@
+package com.receiptdesigner.storage
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.receiptdesigner.model.Cell
+import com.receiptdesigner.model.Content
+import com.receiptdesigner.model.Item
+import com.receiptdesigner.model.ReceiptData
+import com.receiptdesigner.model.Row
+import com.receiptdesigner.model.Template
+import com.receiptdesigner.model.problems
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class RoomRepositoryTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private var db = AppDatabase.open(context)
+    private var repo = RoomRepository(db)
+    private val data = ReceiptData(
+        mapOf("shop" to "کریانہ"), listOf(Item("Tea \uD83C\uDF75", 2, 500, mapOf("size" to "L"))), "2026-12-23", "10:30", "7",
+    )
+
+    @After fun close() = db.close()
+
+    private fun reopen() {
+        db.close()
+        db = AppDatabase.open(context)
+        repo = RoomRepository(db)
+    }
+
+    private fun template(name: String, text: String = "x") = Template(
+        name = name, paperWidth = 384, columns = listOf(384), rows = listOf(Row(cells = listOf(Cell(0, content = Content.Text(text))))),
+    )
+
+    @Test fun `everything survives a restart`() = runBlocking {
+        val t = template("A")
+        val printer = PrinterSettings("00:11", "Printer", 576, 40, true)
+        repo.save(t)
+        repo.saveDraft(t.id, data)
+        repo.addHistory(t, data, 99)
+        repo.savePrinterSettings(printer)
+        repo.advanceReceiptNo()
+        reopen()
+        assertEquals(t, repo.template(t.id))
+        assertEquals(data, repo.draft(t.id))
+        assertEquals(printer, repo.printerSettings.first())
+        assertEquals(2L, repo.nextReceiptNo.first())
+        val entry = repo.history.first().single()
+        assertEquals(HistoryEntry(entry.id, "A", "7", 99), entry)
+        assertEquals(t to data, repo.historyReceipt(entry.id))
+    }
+
+    @Test fun `defaults before anything is stored`() = runBlocking {
+        assertEquals(PrinterSettings(), repo.printerSettings.first())
+        assertEquals(1L, repo.nextReceiptNo.first())
+        assertNull(repo.template("none"))
+        assertNull(repo.draft("none"))
+        assertNull(repo.historyReceipt(1))
+    }
+
+    @Test fun `a template larger than a cursor window is stored whole`() = runBlocking {
+        val image = Content.Image("A".repeat(1_900_000))
+        val t = template("Big").let { it.copy(rows = List(3) { Row(cells = listOf(Cell(0, content = image))) }) }
+        repo.save(t)
+        repo.addHistory(t, data, 1)
+        assertEquals(t, repo.template(t.id))
+        assertEquals(t, repo.historyReceipt(repo.history.first().single().id)!!.first)
+    }
+
+    @Test fun `a document that exactly fills its chunks is read back`() = runBlocking {
+        val t = template("A")
+        repo.save(t)
+        val empty = ReceiptData(receiptNo = "")
+        val overhead = """{"receiptNo":""}""".length
+        val exact = empty.copy(receiptNo = "9".repeat(CHUNK_BYTES - overhead))
+        repo.saveDraft(t.id, exact)
+        assertEquals(exact, repo.draft(t.id))
+    }
+
+    @Test fun `half an emoji does not damage the stored template`() = runBlocking {
+        val t = template("A", "cut \uD83C")
+        repo.save(t)
+        assertEquals(template("A", "cut ?").rows[0].cells, repo.template(t.id)!!.rows[0].cells)
+    }
+
+    @Test fun `rename and duplicate`() = runBlocking {
+        val t = template("Old")
+        repo.save(t)
+        repo.rename(t.id, "New")
+        val copyId = repo.duplicate(t.id, "Copy")
+        assertNotEquals(t.id, copyId)
+        assertEquals(t.copy(name = "New"), repo.template(t.id))
+        assertEquals(t.copy(id = copyId, name = "Copy"), repo.template(copyId))
+        assertEquals(setOf("New", "Copy"), repo.templates.first().map { it.name }.toSet())
+        assertThrows(NoSuchElementException::class.java) { runBlocking { repo.duplicate("none", "x") } }
+        repo.rename("none", "x")
+        assertEquals(2, repo.templates.first().size)
+    }
+
+    @Test fun `draft lifecycle`() = runBlocking {
+        val t = template("A")
+        repo.save(t)
+        repo.saveDraft(t.id, ReceiptData())
+        repo.saveDraft(t.id, data)
+        repo.save(t.copy(name = "B"))
+        assertEquals("saving the template keeps the draft", data, repo.draft(t.id))
+        repo.clearDraft(t.id)
+        assertNull(repo.draft(t.id))
+    }
+
+    @Test fun `delete removes the draft but not history`() = runBlocking {
+        val t = template("A")
+        repo.save(t)
+        repo.saveDraft(t.id, data)
+        repo.addHistory(t, data, 1)
+        repo.delete(t.id)
+        assertNull(repo.template(t.id))
+        assertNull(repo.draft(t.id))
+        repo.saveDraft(t.id, data) // a late autosave
+        assertNull(repo.draft(t.id))
+        assertEquals(t to data, repo.historyReceipt(repo.history.first().single().id))
+    }
+
+    @Test fun `history keeps the newest 50 even when the clock goes back`() = runBlocking {
+        val t = template("A")
+        for (n in 1..53) repo.addHistory(t, data.copy(receiptNo = "$n"), sentAt = 1000L - n)
+        assertEquals((53 downTo 4).map { "$it" }, repo.history.first().map { it.receiptNo })
+        val rows = withContext(Dispatchers.IO) {
+            db.query("SELECT count(*) FROM history", null).use { it.moveToFirst(); it.getInt(0) }
+        }
+        assertEquals(50, rows)
+    }
+
+    @Test fun `concurrent advances are all counted`() = runBlocking {
+        List(20) { async(Dispatchers.Default) { repo.advanceReceiptNo() } }.awaitAll()
+        repo.savePrinterSettings(PrinterSettings(name = "P"))
+        assertEquals(21L, repo.nextReceiptNo.first())
+    }
+
+    @Test fun `starters are added once even when seeded concurrently`() = runBlocking {
+        List(10) { async(Dispatchers.Default) { repo.seedStarters() } }.awaitAll()
+        val seeded = repo.templates.first()
+        assertEquals(setOf("Shop sale", "Restaurant bill", "Simple token"), seeded.map { it.name }.toSet())
+        assertEquals(3, seeded.size)
+        seeded.forEach { repo.delete(it.id) }
+        reopen()
+        repo.seedStarters()
+        assertTrue(repo.templates.first().isEmpty())
+    }
+
+    @Test fun `starters are valid and use only known placeholders`() {
+        val builtIn = setOf("subtotal", "date", "time", "receiptNo", "item.name", "item.qty", "item.price", "item.total")
+        for (t in starterTemplates()) {
+            assertEquals(t.name, emptyList<String>(), t.problems())
+            assertEquals(384, t.paperWidth)
+            val used = t.rows.flatMap { it.cells }.mapNotNull { (it.content as? Content.Text)?.text }
+                .flatMap { text -> Regex("\\{([^}]*)\\}").findAll(text).map { it.groupValues[1] } }.toSet()
+            assertEquals(t.name, emptySet<String>(), used - builtIn - t.fields.map { it.key }.toSet())
+            assertEquals(t.name, emptySet<String>(), t.fields.map { it.key }.toSet() - used)
+        }
+    }
+}
