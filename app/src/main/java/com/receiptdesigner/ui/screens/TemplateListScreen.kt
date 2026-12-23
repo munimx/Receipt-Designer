@@ -98,7 +98,7 @@ fun TemplateListScreen(onEdit: (String) -> Unit, onFill: (String) -> Unit, onHis
             IconAction(R.drawable.ic_settings_bluetooth, R.string.screens_printer, onClick = onPrinter)
         },
         snackbar = snackbar,
-        bottom = printStatusBar(printing, app.printer::dismiss, onPrinter),
+        bottom = printStatusBar(printing, app.printer.label, app.printer::dismiss, onPrinter),
         fab = {
             if (!templates.isNullOrEmpty()) ExtendedFloatingActionButton(onClick = { creating = true }) {
                 Icon(painterResource(R.drawable.ic_add), null, Modifier.padding(end = 12.dp))

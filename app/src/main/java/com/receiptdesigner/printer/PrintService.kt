@@ -19,15 +19,34 @@ sealed interface PrintState {
     data class Sending(val copy: Int, val copies: Int) : PrintState
     data object Sent : PrintState
 
-    /** [partlyPrinted] is true if any image data may have reached the printer. */
-    data class Failed(val error: PrintError, val partlyPrinted: Boolean) : PrintState
+    /**
+     * [partlyPrinted] is true if any image data may have reached the printer. [completeCopies] were
+     * sent whole before the one that failed.
+     */
+    data class Failed(val error: PrintError, val partlyPrinted: Boolean, val completeCopies: Int = 0) : PrintState
 }
+
+/** True once the customer can hold a complete copy, so that its number must not be used again. */
+val PrintState.receiptIsOut: Boolean
+    get() = when (this) {
+        PrintState.Idle -> false
+        is PrintState.Sending -> copy > 1
+        PrintState.Sent -> true
+        is PrintState.Failed -> completeCopies > 0
+    }
 
 /** Create once in the Application, so that a job outlives the screen that started it. */
 class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val _state = MutableStateFlow<PrintState>(PrintState.Idle)
     val state: StateFlow<PrintState> = _state.asStateFlow()
+
+    /** What the job in [state] prints, for the user. */
+    @Volatile var label = ""
+        private set
+
+    @Volatile private var transport: PrinterTransport? = null
+    @Volatile private var cancelled = false
 
     /**
      * Starts a job and returns at once; false if one is already running. [endFeed] is in dots.
@@ -38,6 +57,7 @@ class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
         copies: Int,
         endFeed: Int,
         autoCut: Boolean,
+        label: String = "",
         openTransport: () -> PrinterTransport,
     ): Boolean {
         require(copies >= 1)
@@ -45,12 +65,25 @@ class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
         val end = receiptEnd(endFeed, autoCut)
         val previous = _state.getAndUpdate { it as? PrintState.Sending ?: PrintState.Sending(1, copies) }
         if (previous is PrintState.Sending) return false
+        this.label = label
+        cancelled = false
         scope.launch { _state.value = run(strips, copies, end, endMillis(endFeed, autoCut), openTransport) }
         return true
     }
 
     /** Clears a finished job's result once the user has seen it. */
     fun dismiss() = _state.update { it as? PrintState.Sending ?: PrintState.Idle }
+
+    /**
+     * Ends the running job, which then fails with [PrintError.CANCELLED]. The only way out when a printer
+     * stops reading, because Android waits for it without a limit.
+     */
+    fun cancel() {
+        if (_state.value !is PrintState.Sending) return
+        cancelled = true
+        val stuck = transport
+        scope.launch { stuck?.close() }
+    }
 
     private suspend fun run(
         strips: Sequence<ByteArray>,
@@ -60,13 +93,19 @@ class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
         openTransport: () -> PrinterTransport,
     ): PrintState {
         var imageBytes = 0L
+        var completeCopies = 0
+        fun checkCancelled() { if (cancelled) throw PrintException(PrintError.CANCELLED) }
         try {
-            val transport = openTransport()
+            val transport = openTransport().also { transport = it }
             try {
+                checkCancelled()
                 transport.connect()
+                checkCancelled()
                 transport.send(EscPosPrinterCommands.RESET_PRINTER)
                 for (copy in 1..copies) {
                     if (copy > 1) delay(endMillis)
+                    checkCancelled()
+                    completeCopies = copy - 1
                     _state.value = PrintState.Sending(copy, copies)
                     for (strip in strips) {
                         // Counted first: a send that fails may still have delivered some of its rows.
@@ -76,12 +115,16 @@ class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
                     if (end.isNotEmpty()) transport.send(end)
                 }
                 delay(drainMillis(imageBytes))
+                // Printers ignore a zero byte, but sending it fails if the connection was lost meanwhile.
+                transport.send(byteArrayOf(0))
             } finally {
+                this.transport = null
                 transport.close()
             }
             return PrintState.Sent
         } catch (e: PrintException) {
-            return PrintState.Failed(e.error, partlyPrinted = e.partlyPrinted || imageBytes > 0)
+            val error = if (cancelled) PrintError.CANCELLED else e.error
+            return PrintState.Failed(error, partlyPrinted = e.partlyPrinted || imageBytes > 0, completeCopies)
         }
     }
 }

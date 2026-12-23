@@ -120,7 +120,7 @@ fun ReprintScreen(historyId: Long, onBack: () -> Unit, onPrinter: () -> Unit) {
         again = true,
         onBack = onBack,
         onPrinter = onPrinter,
-        onPrint = { copies, printer -> app.print(vm.preview!!.result.bitmap, copies, printer) },
-        status = { PrintStatus(state, app.printer::dismiss, onPrinter) },
+        onPrint = { copies, printer -> vm.preview!!.run { app.print(result.bitmap, copies, printer, data.receiptNo) } },
+        status = { PrintStatus(state, app.printer.label, app.printer::dismiss, onPrinter) },
     )
 }

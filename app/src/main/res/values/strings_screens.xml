@@ -104,6 +104,10 @@
     <string name="screens_printer_settings">Printer settings</string>
 
     <string name="screens_sending">Sending copy %1$d of %2$d</string>
+    <string name="screens_sending_help">Keep this app open until it is sent.</string>
+    <string name="screens_stop_printing">Stop printing</string>
+    <string name="screens_test_page">Test page</string>
+    <string name="screens_job_status">%1$s: %2$s</string>
     <string name="screens_sent">Sent to printer</string>
     <string name="screens_sent_help">Check that the paper came out complete.</string>
     <string name="screens_partly_printed">Part of it may already be on paper. Printing again starts from the top.</string>
@@ -117,6 +121,8 @@
     <string name="screens_fail_unreachable_help">Check that it is switched on, near the phone, and not in use by another phone. Then print again.</string>
     <string name="screens_fail_lost">The connection to the printer was lost</string>
     <string name="screens_fail_lost_help">Check the printer\'s power, battery and paper. Then print again.</string>
+    <string name="screens_fail_cancelled">Printing was stopped</string>
+    <string name="screens_fail_cancelled_help">Check the printer\'s paper and cover before you print again.</string>
 
     <!-- History -->
     <string name="screens_history">History</string>

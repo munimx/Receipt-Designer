@@ -57,9 +57,11 @@ class PrintServiceTest {
         )
 
     @Test fun `losing the printer from the first strip on is a partial print and is not retried`() {
-        for (sends in 1..8) {
+        for (sends in 1..9) {
             val transport = FakeTransport(failAfterSends = sends)
-            assertEquals(PrintState.Failed(PrintError.CONNECTION_LOST, partlyPrinted = true), failure(transport))
+            // One reset, then three strips and the end of the receipt for each copy.
+            val complete = if (sends >= 5) 1 else 0
+            assertEquals(PrintState.Failed(PrintError.CONNECTION_LOST, partlyPrinted = true, complete), failure(transport))
             assertEquals(sends, transport.sent.size)
         }
     }
@@ -71,9 +73,9 @@ class PrintServiceTest {
         service.print(receipt, 2, 10, true) { transport }
         advanceUntilIdle()
         val copy = imageStrips(receipt).toList() + receiptEnd(10, true)
-        val expected = listOf(byteArrayOf(0x1B, 0x40)) + copy + copy
+        val expected = listOf(byteArrayOf(0x1B, 0x40)) + copy + copy + byteArrayOf(0)
         assertArrayEquals(expected.reduce(ByteArray::plus), transport.sent.reduce(ByteArray::plus))
-        assertEquals(List(5) { PrintState.Sending(1, 2) } + List(4) { PrintState.Sending(2, 2) }, states)
+        assertEquals(List(5) { PrintState.Sending(1, 2) } + List(5) { PrintState.Sending(2, 2) }, states)
         assertEquals(PrintState.Sent, service.state.value)
         assertEquals(1, transport.connects)
         assertEquals(1, transport.closes)
@@ -81,10 +83,11 @@ class PrintServiceTest {
 
     @Test fun `the connection stays open long enough to drain, and the job is not sent before that`() = runTest {
         val service = service()
-        var lastSend = 0L
+        var lastStrip = 0L
+        var sends = 0
         var closed = 0L
         val transport = FakeTransport(
-            onSend = { lastSend = currentTime },
+            onSend = { if (++sends <= 4) lastStrip = currentTime },
             onClose = {
                 closed = currentTime
                 assertEquals(PrintState.Sending(1, 1), service.state.value)
@@ -95,7 +98,7 @@ class PrintServiceTest {
         assertEquals(PrintState.Sent, service.state.value)
         // 600 rows of 48 bytes: the time 115200 baud needs beyond the transport's own pacing.
         val bytes = 600 * 48
-        assertTrue(closed - lastSend >= bytes / 11.52 - bytes / 16.0)
+        assertTrue(closed - lastStrip >= bytes / 11.52 - bytes / 16.0)
     }
 
     @Test fun `many short copies leave the printer time to feed and cut each one`() = runTest {
@@ -166,5 +169,35 @@ class PrintServiceTest {
         assertEquals(PrintState.Sent, service.state.value)
         service.dismiss()
         assertEquals(PrintState.Idle, service.state.value)
+    }
+
+    @Test fun `a connection lost while the printer still works on the end is not reported as sent`() {
+        // Reset, three strips, the end; then the byte that checks the connection.
+        val transport = FakeTransport(failAfterSends = 5)
+        runTest {
+            val service = service()
+            service.print(receipt, 1, 100, true) { transport }
+            advanceUntilIdle()
+            assertEquals(PrintState.Failed(PrintError.CONNECTION_LOST, partlyPrinted = true), service.state.value)
+        }
+    }
+
+    @Test fun `a job can be stopped before and between copies`() = runTest {
+        val service = service()
+        service.cancel() // nothing runs yet
+        service.print(receipt, 2, 100, true, "Test") { FakeTransport() }
+        service.cancel()
+        advanceUntilIdle()
+        assertEquals(PrintState.Failed(PrintError.CANCELLED, partlyPrinted = false), service.state.value)
+
+        var sends = 0
+        service.print(receipt, 2, 100, true, "Test") { FakeTransport(onSend = { if (++sends == 5) service.cancel() }) }
+        advanceUntilIdle()
+        assertEquals(PrintState.Failed(PrintError.CANCELLED, partlyPrinted = true), service.state.value)
+        assertEquals("Test", service.label)
+
+        assertTrue(service.print(receipt, 1, 0, false) { FakeTransport() })
+        advanceUntilIdle()
+        assertEquals("the next job starts afresh", PrintState.Sent, service.state.value)
     }
 }

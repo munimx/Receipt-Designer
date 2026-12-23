@@ -51,7 +51,8 @@ class EscPosTest {
             advanceUntilIdle()
             assertEquals(PrintState.Sent, service.state.value)
         }
-        return transport.sent.reduce(ByteArray::plus)
+        assertArrayEquals("only checks the connection", byteArrayOf(0), transport.sent.last())
+        return transport.sent.dropLast(1).reduce(ByteArray::plus)
     }
 
     private fun roundTrip(width: Int) {

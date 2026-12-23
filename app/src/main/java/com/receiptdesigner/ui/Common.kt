@@ -20,9 +20,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.receiptdesigner.R
+import com.receiptdesigner.model.GridRange
 import com.receiptdesigner.render.MonoBitmap
 import com.receiptdesigner.render.RenderWarning
 import com.receiptdesigner.render.WarningKind
+import com.receiptdesigner.ui.editor.rangeName
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -71,7 +73,8 @@ fun warningText(warning: RenderWarning): String {
     ).trim()
     val row = warning.row ?: return text
     val column = warning.column ?: return text
-    return stringResource(R.string.where_cell, row + 1, column + 1, text)
+    // As in the editor's headers, where the user has to find the cell.
+    return stringResource(R.string.where_cell, rangeName(GridRange(row, column, row, column)), text)
 }
 
 @Composable

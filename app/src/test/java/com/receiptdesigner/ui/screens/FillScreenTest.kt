@@ -1,5 +1,8 @@
 package com.receiptdesigner.ui.screens
 
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.view.children
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -16,6 +19,9 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.geometry.Offset
 import com.receiptdesigner.App
 import com.receiptdesigner.MainActivity
+import com.receiptdesigner.model.Cell
+import com.receiptdesigner.model.Content
+import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.Template
 import com.receiptdesigner.printer.FakeTransport
 import com.receiptdesigner.printer.NoScanAdapter
@@ -114,8 +120,11 @@ class FillScreenTest {
         printButton().performClick()
         rule.shows("Sending copy 1 of 2")
         printButton().assertIsNotEnabled()
+        rule.shows("Keep this app open")
+        fun View.lit(): Boolean = keepScreenOn || this is ViewGroup && children.any { it.lit() }
+        assertTrue("the screen stays on", rule.runOnIdle { rule.activity.window.decorView.lit() })
         rule.activityRule.scenario.recreate()
-        rule.shows("Sending copy 1 of 2")
+        rule.shows("Receipt no. 1: Sending copy 1 of 2")
         rule.shows("Copies")
         printButton().assertIsNotEnabled()
         gate.countDown()
@@ -141,6 +150,7 @@ class FillScreenTest {
             PrintError.NO_PRINTER to "The printer is not paired with this phone",
             PrintError.UNREACHABLE to "The printer does not answer",
             PrintError.CONNECTION_LOST to "The connection to the printer was lost",
+            PrintError.CANCELLED to "Printing was stopped",
         )
         for (error in PrintError.entries) {
             val transport = FakeTransport(connectError = error)
@@ -219,5 +229,25 @@ class FillScreenTest {
         assertTrue("the same bytes", first.isNotEmpty() && first.contentEquals(PrinterSocket.received.toByteArray()))
         assertEquals(1, app.historyEntries().size)
         assertEquals(2, app.nextNumber())
+    }
+
+    @Test fun `a stuck printer can be stopped, and a test page is not taken for the receipt`() {
+        openPreview()
+        PrinterSocket.stuckAfterBytes = 100
+        printButton().performClick()
+        rule.tap("Stop printing")
+        rule.shows("Printing was stopped")
+        assertEquals(1, app.nextNumber())
+
+        app.pairPrinter()
+        app.print(testPattern(384), 1, app.settings())
+        rule.shows("Test page: Sent to printer")
+        rule.onNodeWithText("New receipt").assertDoesNotExist()
+    }
+
+    @Test fun `a problem names the cell as the editor does`() {
+        val broken = shopTemplate().run { copy(rows = rows + Row(cells = listOf(Cell(0, content = Content.Text("{nothing}"))))) }
+        openPreview(broken)
+        rule.shows("A5: There is no field called")
     }
 }

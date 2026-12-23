@@ -6,7 +6,7 @@
     <string name="delete">Delete</string>
     <string name="save">Save</string>
     <string name="receipt_preview">Receipt preview, %1$d by %2$d dots</string>
-    <string name="where_cell">Row %1$d, column %2$d: %3$s</string>
+    <string name="where_cell">%1$s: %2$s</string>
     <string name="warn_clipped">Text is cut off at the cell edge.</string>
     <string name="warn_unsupported">\"%1$s\" is not in the built-in fonts and prints as a box.</string>
     <string name="warn_unknown_field">There is no field called \"%1$s\".</string>

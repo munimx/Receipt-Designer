@@ -158,7 +158,7 @@ fun PrinterScreen(onBack: () -> Unit) {
         title = stringResource(R.string.screens_printer),
         onBack = onBack,
         snackbar = snackbar,
-        bottom = printStatusBar(state, app.printer::dismiss, null),
+        bottom = printStatusBar(state, app.printer.label, app.printer::dismiss, null),
     ) { padding ->
         val settings = vm.settings
         if (settings == null) {

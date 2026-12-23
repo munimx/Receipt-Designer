@@ -10,6 +10,7 @@ import com.receiptdesigner.model.Template
 import com.receiptdesigner.printer.BluetoothTransport
 import com.receiptdesigner.printer.PrintService
 import com.receiptdesigner.printer.PrintState
+import com.receiptdesigner.printer.receiptIsOut
 import com.receiptdesigner.render.MonoBitmap
 import com.receiptdesigner.render.Renderer
 import com.receiptdesigner.storage.AppDatabase
@@ -39,21 +40,24 @@ class App : Application() {
         scope.launch { repository.seedStarters() }
     }
 
-    /** Prints any image, such as the test pattern. False if a job is already running. */
-    fun print(bitmap: MonoBitmap, copies: Int, settings: PrinterSettings): Boolean =
-        printer.print(bitmap, copies, settings.endFeed, settings.autoCut) { BluetoothTransport(this, settings.address) }
+    /** Prints a receipt, or the test page if there is no [receiptNo]. False if a job is already running. */
+    fun print(bitmap: MonoBitmap, copies: Int, settings: PrinterSettings, receiptNo: String? = null): Boolean {
+        val label = if (receiptNo == null) getString(R.string.screens_test_page) else getString(R.string.screens_receipt_number, receiptNo)
+        return printer.print(bitmap, copies, settings.endFeed, settings.autoCut, label) { BluetoothTransport(this, settings.address) }
+    }
 
     /**
-     * Prints a new receipt. Once it was sent, it goes into history, its draft is cleared and the
-     * receipt number moves on. Reprints use [print], which does none of that.
+     * Prints a new receipt. Once the first copy was sent, the receipt goes into history and its number is
+     * used up, even if a later copy fails; the draft is cleared at the end. Reprints use [print] alone.
      */
     fun printReceipt(template: Template, data: ReceiptData, bitmap: MonoBitmap, copies: Int, settings: PrinterSettings): Boolean {
-        if (!print(bitmap, copies, settings)) return false
+        if (!print(bitmap, copies, settings, data.receiptNo)) return false
         scope.launch {
-            if (printer.state.first { it !is PrintState.Sending } is PrintState.Sent) {
+            if (printer.state.first { it !is PrintState.Sending || it.receiptIsOut }.receiptIsOut) {
                 try {
                     repository.advanceReceiptNo()
                     repository.addHistory(template, data, System.currentTimeMillis())
+                    printer.state.first { it !is PrintState.Sending }
                     repository.clearDraft(template.id)
                 } catch (e: SQLiteException) {
                     Log.e("App", "Sent receipt was not recorded", e)

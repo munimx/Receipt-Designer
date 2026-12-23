@@ -2,6 +2,8 @@ package com.receiptdesigner.ui.screens
 
 import androidx.lifecycle.ViewModelStore
 import com.receiptdesigner.App
+import com.receiptdesigner.model.Field
+import com.receiptdesigner.model.FieldType
 import com.receiptdesigner.model.Item
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Template
@@ -289,7 +291,7 @@ class FillViewModelTest {
     @Test fun `the form follows a template that is saved after it opened`() {
         val vm = open()
         vm.type("customer", "Ali")
-        app.saved(template.copy(name = "Renamed", fields = template.fields + com.receiptdesigner.model.Field("extra", default = "E")))
+        app.saved(template.copy(name = "Renamed", fields = template.fields + Field("extra", default = "E")))
         waitFor("the new template") { vm.template!!.name == "Renamed" }
         assertEquals("Ali", vm.data.values["customer"])
         assertEquals("E", vm.data.values["extra"])
@@ -299,5 +301,64 @@ class FillViewModelTest {
         val vm = FillViewModel(app, "gone")
         waitFor("the error") { vm.loadError != null }
         assertNotNull(vm.loadError!!.resolve(app))
+    }
+
+    @Test fun `a printer that stops reading can be given up, and blocks nothing after that`() {
+        val other = app.saved(shopTemplate("Other"))
+        val vm = open()
+        vm.type("customer", "Ali")
+        vm.showPreview()
+        PrinterSocket.stuckAfterBytes = 1000
+        vm.print(1, app.settings())
+        waitFor("the first bytes") { PrinterSocket.received.size() > 0 }
+        val second = FillViewModel(app, other.id).also { waitFor("the form") { it.template != null } }
+        second.openPreview()
+        app.printer.cancel()
+        waitFor("the end of the job") { !vm.printing }
+        assertEquals(PrintState.Failed(PrintError.CANCELLED, partlyPrinted = true), app.printer.state.value)
+        assertFalse(vm.sent)
+        assertEquals("Ali", app.draft(template)!!.values["customer"])
+        waitFor("the other preview") { second.preview != null }
+        assertEquals("1", second.preview!!.data.receiptNo)
+    }
+
+    @Test fun `a receipt whose first copy is out keeps its number when the second fails`() {
+        val vm = open()
+        vm.type("customer", "Ali")
+        vm.showPreview()
+        vm.printed()
+        val oneCopy = PrinterSocket.received.size()
+        vm.reset()
+        vm.type("customer", "Bilal")
+        vm.showPreview()
+        PrinterSocket.failAfterBytes = PrinterSocket.received.size() + oneCopy + 10
+        vm.print(2, app.settings())
+        waitFor("the end of the job") { !vm.printing }
+        assertEquals(PrintState.Failed(PrintError.CONNECTION_LOST, true, completeCopies = 1), app.printer.state.value)
+        assertTrue(vm.sent)
+        assertEquals(listOf("2", "1"), app.historyEntries().map { it.receiptNo })
+        assertEquals(3, app.nextNumber())
+        assertNull(app.draft(template))
+
+        PrinterSocket.failAfterBytes = Int.MAX_VALUE
+        vm.print(1, app.settings())
+        waitFor("the second try") { app.printer.state.value == PrintState.Sent }
+        assertEquals("no second entry", 2, app.historyEntries().size)
+        assertEquals("Receipt no. 2", app.printer.label)
+    }
+
+    // The template changes while a receipt is half filled
+
+    private fun editFields(change: (Field) -> Field) = app.saved(template.copy(fields = template.fields.map(change)))
+
+    /** Types with [fill], closes the form, changes the fields and opens it again. */
+    private fun afterEdit(fill: FillViewModel.() -> Unit, change: (Field) -> Field): FillViewModel {
+        val vm = open()
+        vm.fill()
+        vm.flush()
+        waitFor("the draft") { app.draft(template) == vm.data }
+        store.clear()
+        editFields(change)
+        return open()
     }
 }

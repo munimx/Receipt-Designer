@@ -12,6 +12,7 @@ import com.receiptdesigner.model.Item
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Template
 import com.receiptdesigner.printer.PrintState
+import com.receiptdesigner.printer.receiptIsOut
 import com.receiptdesigner.storage.PrinterSettings
 import com.receiptdesigner.storage.Repository
 import java.time.LocalDateTime
@@ -67,7 +68,7 @@ class FillViewModel(
     var printing by mutableStateOf(false)
         private set
 
-    /** True while the form still holds the receipt that was just sent. */
+    /** True while the form still holds a receipt that is out: at least one copy was sent complete. */
     var sent by mutableStateOf(false)
         private set
     var removed by mutableStateOf<Pair<Int, Item>?>(null)
@@ -297,14 +298,14 @@ class FillViewModel(
     fun print(copies: Int, settings: PrinterSettings) {
         val shown = preview ?: return
         if (sent) { // the same receipt once more: it is in history already
-            app.print(shown.result.bitmap, copies, settings)
+            app.print(shown.result.bitmap, copies, settings, shown.data.receiptNo)
             return
         }
         flush()
         if (printing || !app.printReceipt(shown.template, shown.data, shown.result.bitmap, copies, settings)) return
         printing = true
         prints[templateId] = app.scope.launch {
-            val ok = app.printer.state.first { it !is PrintState.Sending } is PrintState.Sent
+            val ok = app.printer.state.first { it !is PrintState.Sending }.receiptIsOut
             if (ok) awaitRecorded(shown.data.receiptNo.toLong())
             withContext(Dispatchers.Main) {
                 printing = false
@@ -313,7 +314,7 @@ class FillViewModel(
         }
     }
 
-    /** App stores the history, then moves the number on, then clears the draft. */
+    /** App moves the number on, stores the history, then clears the draft. */
     private suspend fun awaitRecorded(number: Long) {
         writes[templateId]?.join()
         withTimeoutOrNull(5_000) {

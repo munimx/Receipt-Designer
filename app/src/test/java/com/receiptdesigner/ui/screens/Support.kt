@@ -26,6 +26,7 @@ import com.receiptdesigner.storage.PrinterSettings
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
@@ -46,12 +47,22 @@ class PrinterSocket : ShadowBluetoothSocket() {
     override fun getOutputStream(): OutputStream = object : OutputStream() {
         override fun write(b: Int) = write(byteArrayOf(b.toByte()))
         override fun write(b: ByteArray, off: Int, len: Int) {
+            if (received.size() + len > stuckAfterBytes) {
+                closed.await()
+                throw IOException("Broken pipe")
+            }
             if (received.size() + len > failAfterBytes) throw IOException("switched off")
             received.write(b, off, len)
         }
     }
 
+    @Implementation
+    override fun close() = closed.countDown()
+
     companion object {
+        /** Out of paper: takes no more, and says nothing until the socket is closed. */
+        var stuckAfterBytes = Int.MAX_VALUE
+        private var closed = CountDownLatch(1)
         var connectError: Exception? = null
         var beforeConnect: () -> Unit = {}
         var failAfterBytes = Int.MAX_VALUE
@@ -62,6 +73,8 @@ class PrinterSocket : ShadowBluetoothSocket() {
             beforeConnect = {}
             failAfterBytes = Int.MAX_VALUE
             received.reset()
+            stuckAfterBytes = Int.MAX_VALUE
+            closed = CountDownLatch(1)
         }
     }
 }

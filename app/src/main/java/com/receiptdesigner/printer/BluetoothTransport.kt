@@ -54,7 +54,7 @@ private fun BluetoothDevice.looksLikePrinter() =
         name?.contains("print", ignoreCase = true) == true
 
 class BluetoothTransport(private val context: Context, private val address: String) : PrinterTransport {
-    private var connection: SppConnection? = null
+    @Volatile private var connection: SppConnection? = null
 
     override fun connect() {
         when (val paired = pairedPrinters(context)) {
@@ -65,8 +65,9 @@ class BluetoothTransport(private val context: Context, private val address: Stri
                 if (paired.printers.none { it.address == address }) throw PrintException(PrintError.NO_PRINTER)
         }
         try {
-            connection = SppConnection(adapter(context)!!.getRemoteDevice(address))
-            connection!!.connect()
+            val connection = SppConnection(adapter(context)!!.getRemoteDevice(address))
+            this.connection = connection
+            connection.connect()
         } catch (e: SecurityException) {
             throw PrintException(PrintError.NO_PERMISSION, cause = e)
         } catch (e: Exception) { // Some vendor Bluetooth stacks throw more than IOException here.
@@ -102,7 +103,7 @@ class BluetoothTransport(private val context: Context, private val address: Stri
  */
 @SuppressLint("MissingPermission")
 private class SppConnection(private val device: BluetoothDevice) : DeviceConnection() {
-    private var socket: BluetoothSocket? = null
+    @Volatile private var socket: BluetoothSocket? = null
 
     override fun connect() = apply {
         val socket = device.createRfcommSocketToServiceRecord(SPP).also { socket = it }

@@ -63,6 +63,7 @@ fun FillScreen(templateId: String, onBack: () -> Unit, onPrinter: () -> Unit) {
         PrintStatus(
             // A sent receipt keeps offering the next one, even if another screen closed the result.
             if (vm.sent && state == PrintState.Idle) PrintState.Sent else state,
+            label = if (state == PrintState.Idle) "" else app.printer.label,
             // Not before history and receipt number have caught up with the job.
             onDismiss = app.printer::dismiss.takeUnless { vm.printing || vm.sent && state !is PrintState.Failed },
             onPrinter = onPrinter,
