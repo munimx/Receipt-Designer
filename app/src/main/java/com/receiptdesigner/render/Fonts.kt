@@ -60,7 +60,9 @@ internal class Fonts(assets: AssetManager) {
         val sans by lazy { Face(assets, "NotoSans-$suffix", arabic = false) }
         val mono by lazy { Face(assets, "NotoSansMono-$suffix", arabic = false) }
         val naskh by lazy { Face(assets, "NotoNaskhArabic-$suffix", arabic = true) }
-        val nastaliq by lazy { Face(assets, "NotoNastaliqUrdu-$suffix", arabic = true) }
+        val nastaliq by lazy { Face(assets, "NotoNastaliqUrdu-$suffix", arabic = true)
+            // The font draws these five Sindhi and Punjabi letters as their dots only.
+            .apply { coverage.clear(0x06B0, 0x06B5) } }
     }
 
     private val regular = Weight(assets, "Regular")

@@ -55,7 +55,7 @@ internal class TextLayout(fonts: Fonts, private val style: Style, private val wi
         val lines = when (style.overflow) {
             Overflow.WRAP -> wrap(paragraphs, style.sizeDots)
             Overflow.SHRINK -> shrink(paragraphs)
-            Overflow.CLIP -> paragraphs.map { clip(it, style.sizeDots) }
+            Overflow.CLIP -> lines(paragraphs) { clip(it, style.sizeDots) }.orEmpty()
         }
         return compose(lines)
     }
@@ -68,7 +68,7 @@ internal class TextLayout(fonts: Fonts, private val style: Style, private val wi
             i += Character.charCount(c)
             when {
                 c == '\r'.code -> if (i >= text.length || text[i] != '\n') append('\n')
-                c == '\n'.code || c == 0x85 || c == 0x2028 || c == 0x2029 -> append('\n')
+                c == '\n'.code || c == 0x0B || c == 0x0C || c == 0x85 || c == 0x2028 || c == 0x2029 -> append('\n')
                 c == '\t'.code -> append("    ")
                 Character.getType(c) == Character.CONTROL.toInt() || c == 0xAD || c == 0xFEFF -> Unit
                 // Variation selectors could make Android pick a system font.
@@ -258,13 +258,25 @@ internal class TextLayout(fonts: Fonts, private val style: Style, private val wi
         return end
     }
 
+    /** One line for each paragraph, up to the height of the longest receipt. Null as soon as [line] is. */
+    private inline fun lines(paragraphs: List<Paragraph>, line: (Paragraph) -> Line?): List<Line>? {
+        val lines = mutableListOf<Line>()
+        var height = 0
+        for (p in paragraphs) {
+            if (height > MAX_HEIGHT) break
+            val next = line(p) ?: return null
+            lines += next
+            height += next.up + next.down
+        }
+        return lines
+    }
+
     private fun shrink(paragraphs: List<Paragraph>): List<Line> {
         var size = style.sizeDots
         while (size > style.minSizeDots) {
             val widest = paragraphs.maxOf { advance(it, 0, end(it), size) }
             if (widest <= limit(size)) {
-                val lines = paragraphs.map { draw(it, 0, end(it), size) }
-                if (lines.all { it.ink.width <= width }) return lines
+                lines(paragraphs) { p -> draw(p, 0, end(p), size).takeIf { it.ink.width <= width } }?.let { return it }
                 size--
             } else {
                 // Skips sizes that cannot fit even if rounding made every advance 40% narrower.
@@ -319,7 +331,7 @@ internal class TextLayout(fonts: Fonts, private val style: Style, private val wi
         val clusters = mutableListOf<Int>()
         at = start
         while (at < end && !isBreak(p.chars[at]) && clusters.size < 2 * limit(size)) {
-            at = clusterEnd(p.chars, at, end)
+            at = clusterEnd(p, at, end)
             clusters += at
         }
         var fitting = 0
@@ -335,6 +347,18 @@ internal class TextLayout(fonts: Fonts, private val style: Style, private val wi
         val line = draw(p, start, clusters[0], size)
         if (line.ink.width > width) warnings += WarningKind.DOES_NOT_FIT to ""
         return line to next(clusters[0])
+    }
+
+    /** End of the letter at [at] with its marks, so that a word is never broken between the two. */
+    private fun clusterEnd(p: Paragraph, at: Int, end: Int): Int {
+        var i = at + Character.charCount(Character.codePointAt(p.chars, at, end))
+        while (i < end) {
+            val c = Character.codePointAt(p.chars, i, end)
+            if (p.face[i].toInt() == BOX) break // a mark in no font takes up room like a letter
+            if (!isMark(c) && c != 0x200C && c != 0x200D && !(isHidden(c) && c != 0x200B)) break
+            i += Character.charCount(c)
+        }
+        return i
     }
 
     private fun clip(p: Paragraph, size: Int): Line {
@@ -407,14 +431,3 @@ private fun isMark(c: Int): Boolean = when (Character.getType(c).toByte()) {
 
 /** Whitespace that allows a line break: excludes no-break spaces, includes zero-width space. */
 private fun isBreak(c: Char) = Character.isWhitespace(c) || c == '\u200B'
-
-/** End of the letter at [at] with its marks, so that a word is never broken between the two. */
-private fun clusterEnd(chars: CharArray, at: Int, end: Int): Int {
-    var i = at + Character.charCount(Character.codePointAt(chars, at, end))
-    while (i < end) {
-        val c = Character.codePointAt(chars, i, end)
-        if (!isMark(c) && c != 0x200C && c != 0x200D && !(isHidden(c) && c != 0x200B)) break
-        i += Character.charCount(c)
-    }
-    return i
-}

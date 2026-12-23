@@ -46,10 +46,20 @@ internal class Values(private val template: Template, private val data: ReceiptD
             if (value == null) warn(WarningKind.UNKNOWN_FIELD, key)
             // One past the limit is enough for the layout to notice.
             val shown = (value ?: match.value).take(MAX_TEXT_CHARS + 1)
-            if (isolate && shown.isNotEmpty()) append('\u2068').append(shown).append('\u2069') else append(shown)
+            if (isolate) appendIsolated(shown) else append(shown)
             from = match.range.last + 1
         }
         append(text, from, text.length)
+    }
+
+    private fun StringBuilder.appendIsolated(value: String) {
+        // Isolates and overrides inside a value could end ours early and reverse the text after it.
+        val clean = value.filterNot { it in '\u2066'..'\u2069' || it == '\u202D' || it == '\u202E' }
+        val core = clean.trim()
+        if (core.isEmpty()) { append(clean); return }
+        // Spaces around the value stay outside the marks, where the layout can drop them at a line end.
+        val start = clean.indexOf(core)
+        append(clean, 0, start).append('\u2068').append(core).append('\u2069').append(clean, start + core.length, clean.length)
     }
 
     /** Required fields that are missing but were not reported at any cell. */
