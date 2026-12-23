@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Receipt Designer</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="delete">Delete</string>
+    <string name="save">Save</string>
+    <string name="receipt_preview">Receipt preview, %1$d by %2$d dots</string>
+    <string name="where_cell">Row %1$d, column %2$d: %3$s</string>
+    <string name="warn_clipped">Text is cut off at the cell edge.</string>
+    <string name="warn_unsupported">\"%1$s\" is not in the built-in fonts and prints as a box.</string>
+    <string name="warn_unknown_field">There is no field called \"%1$s\".</string>
+    <string name="warn_missing_required">\"%1$s\" is required but empty.</string>
+    <string name="warn_does_not_fit">The content does not fit. Make the cell bigger or the content smaller.</string>
+    <string name="warn_code_does_not_fit">The code is too big to print legibly. Make the cell wider or the code shorter.</string>
+    <string name="warn_code_invalid">This value cannot be made into this kind of code.</string>
+    <string name="warn_image_unreadable">The image is damaged.</string>
+    <string name="warn_invalid_value">A value is not valid, or a total is too large. %1$s</string>
+    <string name="warn_too_tall">The receipt is too long to print.</string>
+</resources>
