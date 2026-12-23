@@ -1,0 +1,170 @@
+package com.receiptdesigner.printer
+
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class PrintServiceTest {
+    private val receipt = noise(384, 600) // three strips
+
+    private fun TestScope.service() = PrintService(StandardTestDispatcher(testScheduler))
+
+    private fun failure(transport: FakeTransport): PrintState {
+        lateinit var state: PrintState
+        runTest {
+            val service = service()
+            service.print(receipt, 2, 100, true) { transport }
+            advanceUntilIdle()
+            state = service.state.value
+        }
+        assertEquals("no retry", 1, transport.connects)
+        assertEquals("closed", 1, transport.closes)
+        return state
+    }
+
+    @Test fun `failing to connect prints nothing`() {
+        for (error in PrintError.entries) {
+            val transport = FakeTransport(connectError = error)
+            assertEquals(PrintState.Failed(error, partlyPrinted = false), failure(transport))
+            assertEquals(0, transport.sent.size)
+        }
+    }
+
+    @Test fun `losing the printer before the image is not a partial print`() =
+        assertEquals(
+            PrintState.Failed(PrintError.CONNECTION_LOST, partlyPrinted = false),
+            failure(FakeTransport(failAfterSends = 0)),
+        )
+
+    @Test fun `losing the printer from the first strip on is a partial print and is not retried`() {
+        for (sends in 1..8) {
+            val transport = FakeTransport(failAfterSends = sends)
+            assertEquals(PrintState.Failed(PrintError.CONNECTION_LOST, partlyPrinted = true), failure(transport))
+            assertEquals(sends, transport.sent.size)
+        }
+    }
+
+    @Test fun `every copy is complete, on one connection with one reset`() = runTest {
+        val service = service()
+        val states = mutableListOf<PrintState>()
+        val transport = FakeTransport(onSend = { states += service.state.value })
+        service.print(receipt, 2, 10, true) { transport }
+        advanceUntilIdle()
+        val copy = imageStrips(receipt).toList() + receiptEnd(10, true)
+        val expected = listOf(byteArrayOf(0x1B, 0x40)) + copy + copy
+        assertArrayEquals(expected.reduce(ByteArray::plus), transport.sent.reduce(ByteArray::plus))
+        assertEquals(List(5) { PrintState.Sending(1, 2) } + List(4) { PrintState.Sending(2, 2) }, states)
+        assertEquals(PrintState.Sent, service.state.value)
+        assertEquals(1, transport.connects)
+        assertEquals(1, transport.closes)
+    }
+
+    @Test fun `the connection stays open long enough to drain, and the job is not sent before that`() = runTest {
+        val service = service()
+        var lastSend = 0L
+        var closed = 0L
+        val transport = FakeTransport(
+            onSend = { lastSend = currentTime },
+            onClose = {
+                closed = currentTime
+                assertEquals(PrintState.Sending(1, 1), service.state.value)
+            },
+        )
+        service.print(receipt, 1, 0, false) { transport }
+        advanceUntilIdle()
+        assertEquals(PrintState.Sent, service.state.value)
+        // 600 rows of 48 bytes: the time 115200 baud needs beyond the transport's own pacing.
+        val bytes = 600 * 48
+        assertTrue(closed - lastSend >= bytes / 11.52 - bytes / 16.0)
+    }
+
+    @Test fun `many short copies leave the printer time to feed and cut each one`() = runTest {
+        val service = service()
+        var closed = 0L
+        val transport = FakeTransport(onClose = { closed = currentTime })
+        service.print(noise(576, 100), 20, 80, true) { transport }
+        advanceUntilIdle()
+        assertEquals(PrintState.Sent, service.state.value)
+        // 115200 baud, 400 dots/s of feed and 1 s per cut; the transport itself paces 16 bytes per ms.
+        val bytes = 20 * 100 * 72
+        val needed = bytes / 11.52 + 19 * (80 / 0.4 + 1_000)
+        val open = bytes / 16.0 + closed
+        assertTrue("open for $open ms, needs $needed ms", open >= needed)
+    }
+
+    @Test fun `only one of many simultaneous requests is accepted`() {
+        repeat(300) {
+            val gate = CountDownLatch(1)
+            val service = PrintService()
+            val accepted = AtomicInteger()
+            val opened = AtomicInteger()
+            val barrier = CyclicBarrier(8)
+            List(8) {
+                thread {
+                    barrier.await()
+                    val ok = service.print(receipt, 1, 0, false) {
+                        opened.incrementAndGet()
+                        gate.await()
+                        FakeTransport(connectError = PrintError.UNREACHABLE)
+                    }
+                    if (ok) accepted.incrementAndGet()
+                }
+            }.forEach { it.join() }
+            gate.countDown()
+            runBlocking { withTimeout(10_000) { service.state.first { it is PrintState.Failed } } }
+            assertEquals(1, accepted.get())
+            assertEquals(1, opened.get())
+        }
+    }
+
+    @Test fun `print returns at once and works on another thread`() {
+        val gate = CountDownLatch(1)
+        val service = PrintService()
+        var worker: Thread? = null
+        assertTrue(
+            service.print(receipt, 1, 0, false) {
+                worker = Thread.currentThread()
+                gate.await()
+                FakeTransport(connectError = PrintError.UNREACHABLE)
+            },
+        )
+        assertEquals(PrintState.Sending(1, 1), service.state.value)
+        gate.countDown()
+        runBlocking { withTimeout(10_000) { service.state.first { it is PrintState.Failed } } }
+        assertNotEquals(Thread.currentThread(), worker)
+    }
+
+    @Test fun `a running job refuses another and cannot be dismissed, a finished one allows both`() = runTest {
+        val service = service()
+        assertTrue(service.print(receipt, 1, 0, false) { FakeTransport(failAfterSends = 2) })
+        assertFalse(service.print(receipt, 3, 0, false) { throw AssertionError("opened") })
+        service.dismiss()
+        assertEquals(PrintState.Sending(1, 1), service.state.value)
+        advanceUntilIdle()
+        assertTrue(service.print(receipt, 1, 0, false) { FakeTransport() })
+        advanceUntilIdle()
+        assertEquals(PrintState.Sent, service.state.value)
+        service.dismiss()
+        assertEquals(PrintState.Idle, service.state.value)
+    }
+}
