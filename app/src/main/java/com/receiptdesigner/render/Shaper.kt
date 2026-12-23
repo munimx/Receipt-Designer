@@ -585,13 +585,23 @@ internal class Shaper(private val font: FontFile, private val arabic: Boolean) {
             g[j].cursive = true
         }
 
-        /** Adds the position of the glyph that [i] hangs on. */
-        private fun hang(i: Int) {
+        /** Adds the position of the glyph that [first] hangs on. A loop, because a chain can be as long as the text. */
+        private fun hang(first: Int) {
+            val chain = ArrayList<Int>()
+            val on = ArrayList<Int>()
+            var i = first
+            while (g[i].chain != 0) {
+                chain += i
+                val next = i + g[i].chain
+                g[i].chain = 0
+                on += next
+                i = next
+            }
+            for (n in chain.indices.reversed()) attachTo(chain[n], on[n])
+        }
+
+        private fun attachTo(i: Int, j: Int) {
             val glyph = g[i]
-            if (glyph.chain == 0) return
-            val j = i + glyph.chain
-            glyph.chain = 0
-            hang(j)
             glyph.y += g[j].y
             if (glyph.cursive) return
             glyph.x += g[j].x

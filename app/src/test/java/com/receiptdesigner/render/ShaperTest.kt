@@ -74,4 +74,28 @@ class ShaperTest {
         }
         for (weight in listOf("Regular", "Bold")) for (font in listOf("NotoNaskhArabic", "NotoNastaliqUrdu")) check("$font-$weight", true, words, rtl = true)
     }
+
+    /** An imported or pasted text may hold anything. */
+    @Test fun `no text breaks it`() {
+        val random = Random(9)
+        for (name in listOf("NotoSans", "NotoSansMono", "NotoNaskhArabic", "NotoNastaliqUrdu")) for (weight in listOf("Regular", "Bold")) {
+            val file = FontFile(assets.open("fonts/$name-$weight.ttf").use { it.readBytes() })
+            val shaper = Shaper(file, name.endsWith("Arabic") || name.endsWith("Urdu"))
+            val all = file.coverage.stream().toArray()
+            val marks = all.filter { Character.getType(it) == Character.NON_SPACING_MARK.toInt() } + listOf(0x200C, 0x200D, 0x034F)
+            repeat(4_000) {
+                val word = buildString {
+                    repeat(random.nextInt(1, 14)) { appendCodePoint(if (random.nextInt(3) == 0) marks.random(random) else all[random.nextInt(all.size)]) }
+                }
+                try { shaper.shape(word, random.nextBoolean()) } catch (e: Throwable) {
+                    throw AssertionError("$name-$weight: ${word.map { "%04x".format(it.code) }}", e)
+                }
+            }
+            // One joined word as long as a cell may be, on a small stack like that of a phone's thread.
+            var problem: Throwable? = null
+            for (unit in listOf("ب", "بَ", "a", "ج", "\u0301")) Thread(null, { shaper.shape(unit.repeat(20_000 / unit.length), true) }, "small", 512 * 1024)
+                .apply { setUncaughtExceptionHandler { _, e -> problem = e } }.also { it.start(); it.join() }
+            problem?.let { throw AssertionError("$name-$weight: long word", it) }
+        }
+    }
 }
