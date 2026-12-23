@@ -2,8 +2,10 @@ package com.receiptdesigner.storage
 
 import androidx.room.withTransaction
 import com.receiptdesigner.model.AppJson
+import com.receiptdesigner.model.InvalidTemplateException
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Template
+import com.receiptdesigner.model.follow
 import com.receiptdesigner.model.newId
 import com.receiptdesigner.model.templateFromJson
 import com.receiptdesigner.model.toJson
@@ -22,10 +24,26 @@ class RoomRepository(private val db: AppDatabase) : Repository {
     override suspend fun template(id: String): Template? =
         transaction { read { dao.templateChunk(id, it) } }?.let { offMain { templateFromJson(it) } }
 
-    override suspend fun save(template: Template) = offMain {
-        dao.putTemplate(
-            TemplateRow(template.id, template.name, System.currentTimeMillis(), template.toJson().encodeToByteArray()),
-        )
+    override suspend fun save(template: Template) {
+        val row = offMain {
+            TemplateRow(template.id, template.name, System.currentTimeMillis(), template.toJson().encodeToByteArray())
+        }
+        transaction {
+            followDraft(template)
+            dao.putTemplate(row)
+        }
+    }
+
+    /** The draft holds values by key, in the form of the field's type, so it must change together with the fields. */
+    private suspend fun followDraft(new: Template) {
+        try {
+            val draft = draft(new.id) ?: return
+            val old = template(new.id) ?: return
+            val next = offMain { draft.follow(old, new) }
+            if (next != draft) saveDraft(new.id, next)
+        } catch (_: IllegalArgumentException) { // a damaged draft is reported when its form opens
+        } catch (_: InvalidTemplateException) { // the old version is damaged, and is being replaced
+        }
     }
 
     override suspend fun rename(id: String, name: String) = transaction {

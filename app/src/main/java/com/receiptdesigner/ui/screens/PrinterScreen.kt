@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -203,7 +204,8 @@ private fun BluetoothChanges(onChange: () -> Unit) {
         }
         val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
         filter.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Exported, or the Bluetooth app cannot reach it. Only the system may send these two actions.
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         onDispose { context.unregisterReceiver(receiver) }
     }
 }
@@ -296,12 +298,14 @@ private fun Devices(vm: PrinterViewModel, settings: PrinterSettings) {
 @Composable
 private fun EndFeed(initial: Int, onFeed: (Int) -> Unit) {
     var typed by rememberSaveable { mutableStateOf(initial.toString()) }
+    /** What a refused number goes back to, instead of keeping its first digits. */
+    var accepted by rememberSaveable { mutableStateOf(initial) }
     val dots = typed.toIntOrNull()?.takeIf { it in 0..MAX_END_FEED }
     OutlinedTextField(
         value = typed,
         onValueChange = { new ->
-            typed = new.filter { it in '0'..'9' }.take(4)
-            typed.toIntOrNull()?.takeIf { it in 0..MAX_END_FEED }?.let(onFeed)
+            typed = digits(new).take(4)
+            onFeed(typed.toIntOrNull()?.takeIf { it in 0..MAX_END_FEED } ?: accepted)
         },
         label = { Text(stringResource(R.string.screens_end_feed)) },
         supportingText = {
@@ -313,7 +317,7 @@ private fun EndFeed(initial: Int, onFeed: (Int) -> Unit) {
         isError = dots == null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused && dots != null) accepted = dots },
     )
 }
 

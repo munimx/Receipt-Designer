@@ -35,6 +35,7 @@ import com.receiptdesigner.R
 import com.receiptdesigner.model.Field
 import com.receiptdesigner.model.FieldType
 import com.receiptdesigner.model.Limits
+import com.receiptdesigner.model.shown
 import com.receiptdesigner.ui.IconAction
 import java.time.Instant
 import java.time.LocalDate

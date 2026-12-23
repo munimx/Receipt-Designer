@@ -9,6 +9,7 @@ import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.RowType
 import com.receiptdesigner.model.Template
+import com.receiptdesigner.model.shown
 import com.receiptdesigner.model.problems
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,5 +85,19 @@ class FormFieldsTest {
         assertEquals("a b c.json", exportFileName("../a/b:c?"))
         assertEquals("دکان.json", exportFileName("دکان"))
         assertEquals("template.json", exportFileName("///"))
+    }
+
+    @Test fun `digits of any keyboard are accepted`() {
+        for (typed in listOf("۱۵۰", "١٥٠", "150")) {
+            assertEquals("15000", money.raw(typed, 100))
+            assertEquals("150", quantity.raw(typed, 100))
+            assertEquals("150", digits(typed))
+        }
+        assertEquals("text stays as typed", "۱۵۰", Field("t").raw("۱۵۰", 100))
+    }
+
+    @Test fun `a date the picker cannot show is no date`() {
+        for (iso in listOf("+999999999-12-31", "+12026-12-24", "-2026-12-24")) assertNull(parseDate(iso))
+        assertEquals(R.string.screens_error_date, Field("d", type = FieldType.DATE).error("+999999999-12-31"))
     }
 }

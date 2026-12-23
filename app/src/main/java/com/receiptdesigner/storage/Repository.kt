@@ -23,6 +23,7 @@ interface Repository {
     val templates: Flow<List<TemplateSummary>>
     /** Null when missing. Throws InvalidTemplateException if the stored JSON is unusable. */
     suspend fun template(id: String): Template?
+    /** The template's draft follows renamed fields, changed types and corrected defaults. */
     suspend fun save(template: Template)
     suspend fun rename(id: String, name: String)
     /** Copies under a new id and returns it. */

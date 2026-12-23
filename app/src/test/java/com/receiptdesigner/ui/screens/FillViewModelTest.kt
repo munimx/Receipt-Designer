@@ -361,4 +361,53 @@ class FillViewModelTest {
         editFields(change)
         return open()
     }
+
+    @Test fun `an amount stays the same when its field changes between number and money`() {
+        val weight = afterEdit({ type("weight", "500"); type("advance", "700") }) {
+            when (it.key) {
+                "weight" -> it.copy(type = FieldType.MONEY)
+                "advance" -> it.copy(type = FieldType.NUMBER)
+                else -> it
+            }
+        }
+        assertEquals("50000", weight.data.values["weight"])
+        assertEquals("700", weight.data.values["advance"])
+    }
+
+    @Test fun `a number that is no whole amount is marked when its field becomes money`() {
+        val vm = afterEdit({ type("weight", "2.5") }) { if (it.key == "weight") it.copy(type = FieldType.MONEY) else it }
+        vm.openPreview()
+        assertEquals("weight", vm.focus)
+    }
+
+    @Test fun `extra fields of items follow a new type and a new key`() {
+        val vm = afterEdit({
+            addItem("Tea", "1", "10")
+            editItem(-1)
+            type("item.size", "7")
+        }) { if (it.key == "item.size") it.copy(key = "item.pack", type = FieldType.MONEY, default = "") else it }
+        assertEquals("M", vm.data.items.single().extra["pack"])
+        assertEquals("700", vm.data.values["item.pack"])
+        assertNull(vm.data.values["item.size"])
+    }
+
+    @Test fun `a renamed field keeps what was typed`() {
+        val vm = afterEdit({ type("customer", "Ali") }) { if (it.key == "customer") it.copy(key = "buyer") else it }
+        assertEquals("Ali", vm.data.values["buyer"])
+    }
+
+    @Test fun `a corrected default reaches a form where it was not typed over`() {
+        val change = { it: Field -> if (it.key == "shop") it.copy(default = "New shop") else it }
+        assertEquals("New shop", afterEdit({ type("customer", "Ali") }, change).data.values["shop"])
+    }
+
+    @Test fun `a new required item field with a default does not block items already added`() {
+        val vm = open()
+        vm.addItem("Tea", "1", "10")
+        app.saved(template.copy(fields = template.fields + Field("item.unit", default = "pc", required = true)))
+        waitFor("the new template") { vm.template!!.fields.size > template.fields.size }
+        assertEquals("pc", vm.data.items.single().extra["unit"])
+        vm.showPreview()
+        assertTrue(vm.preview!!.result.canPrint)
+    }
 }

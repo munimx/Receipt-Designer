@@ -11,6 +11,7 @@ import com.receiptdesigner.model.Field
 import com.receiptdesigner.model.Item
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Template
+import com.receiptdesigner.model.follow
 import com.receiptdesigner.printer.PrintState
 import com.receiptdesigner.printer.receiptIsOut
 import com.receiptdesigner.storage.PrinterSettings
@@ -119,11 +120,13 @@ class FillViewModel(
                 message = UiText(R.string.screens_draft_damaged)
                 null
             }
+            // Saved in between: then the draft belongs to a newer template than this one.
+            if (repo.template(templateId) != loaded) return load()
             data = loaded.withDefaults(draft ?: ReceiptData())
             if ((editing ?: -1) >= data.items.size) data = data.withoutEditing()
             saved = draft ?: data
         } else {
-            data = loaded.withDefaults(data)
+            data = loaded.withDefaults(data.follow(template!!, loaded))
         }
         template = loaded
         // A preview restored later gets a fresh time and number; both may have moved on.

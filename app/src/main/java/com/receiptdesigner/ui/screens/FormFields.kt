@@ -9,6 +9,7 @@ import com.receiptdesigner.model.PAISA_PER_RUPEE
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.RowType
 import com.receiptdesigner.model.Template
+import com.receiptdesigner.model.latinDigits
 import com.receiptdesigner.model.parseRupees
 import java.time.DateTimeException
 import java.time.LocalDate
@@ -60,17 +61,11 @@ fun Template.printable(data: ReceiptData): ReceiptData {
     return data.copy(values = data.values.filterKeys { it in keys })
 }
 
-/** What a field shows for its raw value. Amounts that are not whole rupees show as they were typed. */
-fun Field.shown(raw: String): String {
-    if (type != FieldType.MONEY || !raw.matches(DIGITS)) return raw
-    val paisa = raw.toLongOrNull() ?: return raw
-    val rupees = (paisa / PAISA_PER_RUPEE).toString()
-    val rest = paisa % PAISA_PER_RUPEE
-    return if (rest == 0L) rupees else "$rupees." + rest.toString().padStart(2, '0')
-}
-
 /** The raw value for typed text, or null when the text is too long to accept. */
-fun Field.raw(typed: String, maxText: Int): String? = when {
+fun Field.raw(typed: String, maxText: Int): String? =
+    if (type == FieldType.NUMBER || type == FieldType.MONEY) rawOf(latinDigits(typed), maxText) else rawOf(typed, maxText)
+
+private fun Field.rawOf(typed: String, maxText: Int): String? = when {
     type == FieldType.MONEY && typed.length > MAX_AMOUNT_CHARS -> null
     type == FieldType.MONEY -> parseRupees(typed)?.toString() ?: typed
     key == ITEM_QTY && typed.length > 9 -> null
@@ -91,4 +86,6 @@ fun Field.error(raw: String): Int? = when {
     }
 }
 
-fun parseDate(iso: String): LocalDate? = try { LocalDate.parse(iso) } catch (_: DateTimeException) { null }
+/** Only the ten-character form that also prints; LocalDate would take years the date picker cannot show. */
+fun parseDate(iso: String): LocalDate? =
+    if (iso.length != 10) null else try { LocalDate.parse(iso) } catch (_: DateTimeException) { null }

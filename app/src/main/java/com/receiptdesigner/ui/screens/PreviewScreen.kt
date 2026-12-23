@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import com.receiptdesigner.R
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Template
@@ -159,14 +162,15 @@ private fun Controls(
             }
             OutlinedTextField(
                 value = copies,
-                onValueChange = { new -> onCopies(new.filter { it in '0'..'9' }.take(2)) },
+                onValueChange = { new -> onCopies(digits(new).take(2)) },
                 label = { Text(stringResource(R.string.screens_copies)) },
                 isError = count !in 1..99,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                modifier = Modifier.width(104.dp),
+                // Grows with the 12 sp label, or large type breaks it in two.
+                modifier = Modifier.width(with(LocalDensity.current) { max(104.dp, 12.sp.toDp() * 4 + 40.dp) }),
             )
             IconAction(R.drawable.ic_add, R.string.screens_more_copies, enabled = (count ?: 0) < 99) {
                 onCopies(((count ?: 0) + 1).toString())

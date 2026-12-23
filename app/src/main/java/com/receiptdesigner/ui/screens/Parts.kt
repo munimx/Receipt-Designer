@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.receiptdesigner.R
 import com.receiptdesigner.model.Limits
+import com.receiptdesigner.model.latinDigits
 import com.receiptdesigner.ui.IconAction
 
 /** A message a view model wants shown; it has no Context that knows the current language. */
@@ -124,6 +125,9 @@ fun ConfirmDialog(title: String, text: String, @StringRes confirm: Int, onConfir
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 
+/** The digits in typed text, whatever keyboard they came from. */
+fun digits(typed: String) = latinDigits(typed).filter { it in '0'..'9' }
+
 fun isPaperWidth(dots: Int?) = dots != null && dots in 8..Limits.MAX_PAPER_WIDTH && dots % 8 == 0
 
 /** 58 mm, 80 mm or a typed width. [onWidth] gets null while the typed width is not usable. */
@@ -149,7 +153,7 @@ fun PaperWidthChoice(initial: Int, onWidth: (Int?) -> Unit) {
             OutlinedTextField(
                 value = typed,
                 onValueChange = { new ->
-                    typed = new.filter { it in '0'..'9' }.take(4)
+                    typed = digits(new).take(4)
                     onWidth(typed.toIntOrNull().takeIf(::isPaperWidth))
                 },
                 label = { Text(stringResource(R.string.screens_paper_dots)) },

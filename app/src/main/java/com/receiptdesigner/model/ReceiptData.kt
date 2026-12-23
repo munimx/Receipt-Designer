@@ -40,3 +40,46 @@ val ReceiptData.subtotal: Long?
 
 private fun multiplyOrNull(a: Long, b: Long): Long? =
     try { Math.multiplyExact(a, b) } catch (_: ArithmeticException) { null }
+
+/**
+ * Keeps a half-filled receipt meaning the same after its template was edited from [old] to [new]:
+ * values follow a renamed key, a changed type (500 stays 500 between number and money) and a
+ * corrected default that was not typed over. Items already in the list get the default of a new field.
+ */
+fun ReceiptData.follow(old: Template, new: Template): ReceiptData {
+    if (old.fields == new.fields) return this
+    val before = new.fields.withIndex().associate { (i, field) ->
+        // A renamed field keeps its place in the list.
+        val renamed = old.fields.getOrNull(i)?.takeIf { was ->
+            old.fields.size == new.fields.size && was.isItem == field.isItem &&
+                new.fields.none { it.key == was.key } && old.fields.none { it.key == field.key }
+        }
+        field to (old.fields.find { it.key == field.key } ?: renamed)
+    }
+    fun Field.convert(raw: String, was: Field): String {
+        if (type == was.type) return raw
+        val typed = was.shown(raw)
+        return if (type == FieldType.MONEY) parseRupees(typed)?.toString() ?: typed else typed
+    }
+
+    val next = values.toMutableMap()
+    val editingItem = values.keys.any { it.startsWith(ITEM_PREFIX) }
+    for ((field, was) in before) {
+        val raw = was?.let { values[it.key] }
+        if (was != null && was.key != field.key) next -= was.key
+        if (raw != null) next[field.key] = if (raw == was.default) field.default else field.convert(raw, was)
+        else if (field.isItem && editingItem) next[field.key] = field.default
+    }
+    return copy(values = next, items = items.map { item ->
+        val extra = item.extra.toMutableMap()
+        for ((field, was) in before) if (field.isItem) {
+            val raw = was?.let { item.extra[it.key.removePrefix(ITEM_PREFIX)] }
+            if (was != null && was.key != field.key) extra -= was.key.removePrefix(ITEM_PREFIX)
+            extra[field.key.removePrefix(ITEM_PREFIX)] = if (raw == null) field.default else field.convert(raw, was)
+        }
+        item.copy(extra = extra)
+    })
+}
+
+private const val ITEM_PREFIX = "item."
+private val Field.isItem get() = key.startsWith(ITEM_PREFIX)
