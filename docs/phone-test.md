@@ -1,0 +1,37 @@
+# Phone and printer test
+
+Everything here needs a real phone or printer. Do parts A and B on both phones.
+
+| | OnePlus 7T | Nothing 3a Pro |
+|---|---|---|
+| A. Phone only | | |
+| B. Printer | | |
+| C. Between the phones | | |
+
+## A. Phone only
+1. Install the APK. Android asks once to allow installs from the app you opened it with.
+2. Open **Shop sale**, add two items, tap **Preview**. Text is sharp and nothing is cut off.
+3. Tap the pencil on **Shop sale**. Drag a column edge, pinch to zoom, change a text, undo it.
+4. Turn the phone sideways while editing. Nothing is lost.
+5. Close the app from the recent-apps screen and open it again. Your changes are still there.
+
+## B. With the printer
+1. Switch the printer on. Pair it in the phone's Bluetooth settings (the PIN is usually 0000 or 1234).
+2. In the app open the printer screen (Bluetooth icon). Tap **Allow Bluetooth**, but refuse the first time.
+   The app explains why it is needed and offers to try again. Then allow it.
+3. Choose the printer and the paper width (58 mm = 384 dots), then tap **Print test page**.
+   - Lines run down both the left and the right edge.
+   - The last number of the ruler is 384.
+   - The slanted lines have no gaps or steps.
+4. Print a Shop sale receipt with English and Urdu text. Hold it beside the preview: they match.
+5. Print a receipt with about 50 items. There is no gap or seam anywhere, and the end is not missing.
+6. Print again and switch the printer off halfway. The app shows an error and still works.
+   It never prints again by itself.
+7. Switch Bluetooth off and print. The app says that Bluetooth is off.
+8. Print 3 copies. Three complete receipts come out.
+9. Scan a printed QR code and a printed barcode with a phone.
+
+If the end of a long receipt is missing or lines are broken, note the printer's model and which step it was.
+
+## C. Between the phones
+Export a template on one phone, send the file to the other and import it there. Both previews look the same.
