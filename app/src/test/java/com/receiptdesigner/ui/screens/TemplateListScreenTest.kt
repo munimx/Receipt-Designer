@@ -76,8 +76,7 @@ class TemplateListScreenTest {
         menu("Duplicate")
         rule.shows("Copy of Ours")
         runBlocking { app.repository.delete(app.repository.templates.first().first { it.name == "Copy of Ours" }.id) }
-        rule.waitUntil(10_000) { "Copy of Ours" !in names() }
-        rule.waitForIdle()
+        rule.gone("Copy of Ours")
         menu("Delete")
         rule.shows("Delete \"Ours\"?")
         rule.tap("Cancel")
