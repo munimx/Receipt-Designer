@@ -20,6 +20,13 @@ private val INTEGER = Regex("-?[0-9]+")
 private val DECIMAL = Regex("-?[0-9]+(\\.[0-9]+)?")
 private val TIME = Regex("([01][0-9]|2[0-3]):[0-5][0-9]")
 
+private const val DIGIT = "[0-9\u0660-\u0669\u06F0-\u06F9]"
+
+/** Dates and phone numbers: digit groups joined by a mark, or by spaces when they start with 0 or +. */
+private val DIGIT_GROUPS = Regex(
+    "(?<![\\p{L}\\p{Nd}])(?:(?:\\+|[0\u06F0])$DIGIT++(?:[- ]$DIGIT++)++|\\+?$DIGIT++(?:[-/:.]$DIGIT++)++)(?![A-Za-z])",
+)
+
 internal typealias Warn = (WarningKind, String) -> Unit
 
 /** Fills placeholders from the data of one receipt. */
@@ -36,7 +43,12 @@ internal class Values(private val template: Template, private val data: ReceiptD
      * With [isolate], each value keeps its own direction (Unicode FSI and PDI marks). Otherwise a date
      * or phone number after an Urdu word would print with its parts swapped: 2026-12-23.
      */
-    fun expand(text: String, item: Item?, isolate: Boolean, warn: Warn): String = buildString {
+    fun expand(text: String, item: Item?, isolate: Boolean, warn: Warn): String {
+        val expanded = fill(text, item, isolate, warn)
+        return if (isolate) isolateDigitGroups(expanded) else expanded
+    }
+
+    private fun fill(text: String, item: Item?, isolate: Boolean, warn: Warn): String = buildString {
         var from = 0
         for (match in PLACEHOLDER.findAll(text)) {
             if (length > MAX_TEXT_CHARS) return@buildString
@@ -50,6 +62,26 @@ internal class Values(private val template: Template, private val data: ReceiptD
             from = match.range.last + 1
         }
         append(text, from, text.length)
+    }
+
+    /** After an Urdu word, plain Unicode order would turn 0300-1234567 into 1234567-0300. */
+    private fun isolateDigitGroups(text: String): String = DIGIT_GROUPS.replace(text) {
+        if (followsLatin(text, it.range.first)) it.value else "\u2066${it.value}\u2069"
+    }
+
+    /** Digits after a Latin word already read left to right, and must stay attached to that word. */
+    private fun followsLatin(text: String, before: Int): Boolean {
+        var depth = 0
+        for (i in before - 1 downTo 0) when (text[i]) {
+            '\n' -> return false
+            '\u2069' -> depth++
+            '\u2066', '\u2067', '\u2068' -> if (--depth < 0) return false
+            else -> if (depth == 0) when (Character.getDirectionality(text[i])) {
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return true
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return false
+            }
+        }
+        return false
     }
 
     private fun StringBuilder.appendIsolated(value: String) {
