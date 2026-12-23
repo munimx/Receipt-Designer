@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -86,8 +87,8 @@ fun CellPanel(
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    rangeName(range, vm.lines), Modifier.padding(start = 12.dp).size(56.dp, 20.dp),
-                    style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    rangeName(range, vm.lines), Modifier.padding(start = 12.dp).width(56.dp),
+                    style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 PrimaryTabRow(tab, Modifier.weight(1f), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     listOf(R.string.editor_tab_content, R.string.editor_tab_style, R.string.editor_tab_layout).forEachIndexed { i, name ->

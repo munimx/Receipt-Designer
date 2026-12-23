@@ -9,6 +9,7 @@ import com.receiptdesigner.model.Limits
 import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.RowType
 import com.receiptdesigner.model.Template
+import com.receiptdesigner.model.deleteRow
 import com.receiptdesigner.model.problems
 import com.receiptdesigner.render.MonoBitmap
 import com.receiptdesigner.render.RenderResult
@@ -285,6 +286,33 @@ class EditorViewModelTest {
         val message = async { vm.messages.first() }
         runCurrent()
         assertEquals("This picture could not be read.", message.await().args[0])
+    }
+
+    @Test fun `a picture follows its cell and never replaces another`() = test { vm, _ ->
+        fun import(meanwhile: () -> Unit) {
+            val picture = CompletableDeferred<Content.Image>()
+            vm.setImage(cell(2, 0)) { picture.await() }
+            runCurrent()
+            meanwhile()
+            picture.complete(Content.Image("AA=="))
+            runCurrent()
+        }
+        import { vm.insertRow(1) }
+        assertEquals("a", vm.template!!.text(2, 0))
+        assertEquals(Content.Image("AA=="), vm.template!!.rows[3].cells[0].content)
+        vm.undo(); vm.undo()
+
+        for (change in listOf<() -> Unit>(
+            { vm.edit { it.deleteRow(2) } }, { vm.insertColumn(0) }, { vm.moveColumns(cell(2, 0), 1) }, { vm.type(cell(2, 0), "typed") },
+        )) {
+            val message = async { vm.messages.first() }
+            var changed: Template? = null
+            import { change(); changed = vm.template }
+            assertEquals(changed, vm.template)
+            assertEquals(R.string.editor_picture_target, message.await().id)
+            vm.undo()
+            assertEquals("d", vm.template!!.text(2, 0))
+        }
     }
 
     @Test fun `an open drawing and the selection survive the end of the process`() = scope.runTest {

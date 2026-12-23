@@ -2,9 +2,11 @@ package com.receiptdesigner.ui.editor
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -12,12 +14,15 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.SavedStateHandle
 import com.receiptdesigner.model.Field
+import com.receiptdesigner.model.FieldType
 import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.RowType
 import com.receiptdesigner.model.Template
@@ -27,6 +32,8 @@ import com.receiptdesigner.ui.AppTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -43,7 +50,7 @@ class EditorScreenTest {
     private var filled: Template? = null
 
     private val start = titled().let {
-        it.copy(rows = it.rows + Row(type = RowType.REPEAT, cells = listOf(textCell(0, "{item.name}"))), fields = listOf(Field("shop", "Shop")))
+        it.copy(rows = it.rows + Row(type = RowType.REPEAT, cells = listOf(textCell(0, "{item.name}"))), fields = listOf(Field("shop", "Shop"), Field("due", "Due", FieldType.DATE, "2026-12-23")))
     }
 
     @Before fun show() {
@@ -188,5 +195,60 @@ class EditorScreenTest {
         tap("Save")
         waitFor("B2: Drawing")
         compose.onNodeWithText("Edit drawing").assertExists()
+    }
+
+    @Test fun `the middle of a row number scrolls and selects, its edge resizes`() {
+        val undo = compose.onNodeWithContentDescription("Undo")
+        val row = compose.onNodeWithContentDescription("Row 2")
+        row.performTouchInput { down(center); repeat(10) { moveBy(Offset(0f, 12f)) }; up() }
+        undo.assertIsNotEnabled()
+        row.performTouchInput { down(center); advanceEventTime(900); moveBy(Offset(0f, 1f)); moveBy(Offset(0f, height.toFloat())); up() }
+        compose.onNodeWithText("2:3").assertIsDisplayed()
+        undo.assertIsNotEnabled()
+        row.performTouchInput { down(Offset(centerX, bottom - 2f)); repeat(10) { moveBy(Offset(0f, 12f)) }; up() }
+        undo.performClick()
+        undo.assertIsNotEnabled()
+    }
+
+    private fun excluded() = (compose.onNodeWithContentDescription("Back").fetchSemanticsNode().root as ViewRootForTest).view.systemGestureExclusionRects
+
+    @Test fun `a selection handle at the edge of the screen is kept from the back gesture`() {
+        assertEquals(0, excluded().size)
+        compose.onNodeWithContentDescription("Row 2").performTouchInput { click() }
+        compose.waitForIdle()
+        val corner = compose.onNodeWithContentDescription("C2: c").fetchSemanticsNode().boundsInRoot.bottomRight
+        assertTrue("${excluded()} around $corner", excluded().any { it.contains(corner.x.toInt() - 40, corner.y.toInt() + 40) && it.contains(corner.x.toInt() - 40, corner.y.toInt() - 40) })
+    }
+
+    @Test fun `a stroke the system takes over leaves no dot`() {
+        tapCell("B2: b")
+        tap("Drawing")
+        val area = compose.onNodeWithContentDescription("Drawing area", substring = true)
+        area.performTouchInput { down(center); moveBy(Offset(100f, 0f)); cancel() }
+        compose.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+        val middle = area.fetchSemanticsNode().boundsInRoot.center.y.toInt()
+        assertTrue("${excluded()}", excluded().any { it.contains(1, middle) && it.contains(1070, middle) })
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitFor("B2: b")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-420dpi") fun `every day can be reached in landscape`() {
+        compose.onNodeWithContentDescription("Fields and paper").performClick()
+        tap("Fields")
+        tap("Due")
+        compose.onNodeWithText("23-12-2026").performScrollTo().performClick()
+        val first = compose.onNodeWithText("December 1,", substring = true)
+        first.performScrollTo().assertIsDisplayed().performClick()
+        first.assertIsSelected()
+    }
+
+    @Test @Config(fontScale = 2f) fun `the name of the selection is not cut at a large font size`() {
+        compose.onNodeWithContentDescription("A2: a").performTouchInput {
+            down(center); advanceEventTime(700); moveBy(Offset(1f, 0f)); moveBy(Offset(width.toFloat(), 0f)); up()
+        }
+        val text = compose.onNodeWithText("A2:B2")
+        val layouts = mutableListOf<TextLayoutResult>()
+        text.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        assertFalse(layouts.single().hasVisualOverflow)
     }
 }

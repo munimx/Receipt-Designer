@@ -13,7 +13,10 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.receiptdesigner.R
 import com.receiptdesigner.model.Content
 import com.receiptdesigner.model.GridRange
@@ -127,8 +131,13 @@ fun GridView(vm: EditorViewModel, viewport: Viewport, modifier: Modifier = Modif
             }
             val at = dots(start)
             val near = reach / viewport.scale
-            val columnEdge = if (zone == Zone.COLUMNS && start.x >= header) latest.columnEdgeAt(at.x, near) else null
-            val rowEdge = if (zone == Zone.ROWS && start.y >= header) latest.rowEdgeAt(at.y, near) else null
+            // The middle half of a header is never an edge, so that a small one can still be scrolled and held.
+            val columnEdge = if (zone == Zone.COLUMNS && start.x >= header) {
+                latest.columnEdgeAt(at.x, min(near, latest.columnAt(at.x)?.let { latest.template.columns[it] / 4f } ?: near))
+            } else null
+            val rowEdge = if (zone == Zone.ROWS && start.y >= header) {
+                latest.rowEdgeAt(at.y, min(near, latest.rowAt(at.y)?.let { (latest.tops[it + 1] - latest.tops[it]) / 4f } ?: near))
+            } else null
             val edgeStart = columnEdge?.let { latest.template.columns[it] } ?: rowEdge?.let { latest.rowHeight(it) } ?: 0
 
             var lines = zone.lines
@@ -265,6 +274,9 @@ fun GridView(vm: EditorViewModel, viewport: Viewport, modifier: Modifier = Modif
 
     GridCanvas(vm, image, geometry, viewport, header, Modifier.fillMaxSize().then(gestures))
     GridSemantics(vm, geometry, viewport, header)
+    vm.selection?.let(geometry::clip)?.let(geometry::rectOf)?.let { held ->
+        for (corner in listOf(held.topLeft, held.bottomRight)) HandleGuard(corner, viewport, header)
+    }
     dragLabel?.let { (kind, index) ->
         val t = vm.template ?: return@let
         val text = if (kind == Drag.COLUMN_EDGE) {
@@ -280,6 +292,18 @@ fun GridView(vm: EditorViewModel, viewport: Viewport, modifier: Modifier = Modif
             shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.inverseSurface,
         ) { Text(text, Modifier.padding(12.dp, 8.dp), style = MaterialTheme.typography.labelLarge) }
     }
+}
+
+/** Keeps the system's back gesture off a selection handle at the edge of the screen. Only there: Android allows 200 dp. */
+@Composable
+private fun HandleGuard(corner: Offset, viewport: Viewport, header: Float) {
+    val shown by remember(corner, header) {
+        derivedStateOf { viewport.toPixels(corner).let { it.x in 0f..viewport.window.width + 1 && it.y in 0f..viewport.window.height + 1 } }
+    }
+    if (shown) Box(
+        Modifier.offset { (viewport.toPixels(corner) + Offset(header, header)).round() - IntOffset(REACH.roundToPx(), REACH.roundToPx()) }
+            .size(REACH * 2).systemGestureExclusion(),
+    )
 }
 
 private fun GridGeometry.contains(dots: Offset) = columnAt(dots.x) != null && rowAt(dots.y) != null

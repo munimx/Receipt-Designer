@@ -247,6 +247,6 @@ private fun DefaultValue(type: FieldType, value: String, wrong: Boolean, onChang
                 }) { Text(stringResource(R.string.ok)) }
             },
             dismissButton = { TextButton({ picking = false }) { Text(stringResource(R.string.cancel)) } },
-        ) { DatePicker(state) }
+        ) { DatePicker(state, Modifier.verticalScroll(rememberScrollState())) }
     }
 }

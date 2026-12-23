@@ -46,6 +46,7 @@
     <string name="editor_kind_line">Line</string>
     <string name="editor_kind_pixels">Drawing</string>
     <string name="editor_importing">Adding the picture</string>
+    <string name="editor_picture_target">The cells changed, so the picture was not added. Choose it again.</string>
     <string name="editor_text">Text</string>
     <string name="editor_qr_value">Text or link in the QR code</string>
     <string name="editor_barcode_value">Value of the barcode</string>

@@ -9,14 +9,17 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -123,7 +126,11 @@ private fun DotArea(canvas: PixelCanvas, viewport: Viewport, erasing: Boolean, m
                         while (true) {
                             val event = awaitPointerEvent()
                             val pressed = event.changes.filter { it.pressed }
-                            if (pressed.isEmpty()) break
+                            if (pressed.isEmpty()) {
+                                // The system took the finger, for example for its back gesture.
+                                if (event.changes.any { it.isConsumed }) canvas.cancelStroke()
+                                break
+                            }
                             if (pressed.size > 1 && drawing) {
                                 drawing = false
                                 if (pressed.maxOf { it.uptimeMillis } - down.uptimeMillis < PINCH_MILLIS) canvas.cancelStroke() else canvas.endStroke()
@@ -165,6 +172,8 @@ private fun DotArea(canvas: PixelCanvas, viewport: Viewport, erasing: Boolean, m
                 }
             }
         }
+        // Lines may start at the edge of the screen without going back. 200 dp is all that Android allows.
+        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(200.dp).systemGestureExclusion())
     }
 
 @Composable

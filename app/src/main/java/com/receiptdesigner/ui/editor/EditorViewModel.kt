@@ -328,9 +328,10 @@ class EditorViewModel(
         viewModelScope.launch {
             importing = true
             try {
-                current.filterNotNull().first() // the picker may return to a restarted app
+                val before = current.filterNotNull().first() // the picker may return to a restarted app
                 val image = load()
-                editCells(range) { it.copy(content = image) }
+                val target = template!!.find(range, before)
+                if (target == null) say(R.string.editor_picture_target) else editCells(target) { it.copy(content = image) }
             } catch (e: IOException) {
                 say(R.string.editor_plain, e.message.orEmpty())
             } finally {
@@ -389,6 +390,20 @@ private fun Template.hasBlank(range: GridRange) =
 fun Template.cellsIn(range: GridRange): List<Cell> {
     val cells = (range.top..range.bottom).flatMap { r -> rows[r].cells.filter { range.holds(r, it) } }
     return if (hasBlank(range)) cells + Cell(range.left) else cells
+}
+
+/**
+ * Where the cells that [range] named in [before] are now, or null if they are gone or hold something else.
+ * shortcut: columns have no ids, so a moved column is noticed only by its content; give them ids if that matters.
+ */
+private fun Template.find(range: GridRange, before: Template): GridRange? {
+    if (before.clip(range) != range || columns.size != before.columns.size) return null
+    val ids = before.rows.slice(range.top..range.bottom).map { it.id }
+    val top = rows.indexOfFirst { it.id == ids.first() }
+    if (top < 0 || rows.drop(top).take(ids.size).map { it.id } != ids) return null
+    val now = range.copy(top = top, bottom = top + ids.lastIndex)
+    fun Template.contents(range: GridRange) = cellsIn(range).map { it.content }.toSet()
+    return now.takeIf { contents(now) == before.contents(range) }
 }
 
 /** Changes what [cellsIn] lists; blank slots become cells. A merged cell that reaches out of the range is left alone. */
