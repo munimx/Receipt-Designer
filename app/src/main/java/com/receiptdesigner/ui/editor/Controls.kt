@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.receiptdesigner.R
+import com.receiptdesigner.model.latinDigits
 
 @Composable
 fun SectionTitle(text: String) =
@@ -103,7 +104,8 @@ fun NumberField(
         if (steps) StepButton(R.drawable.ic_remove, R.string.editor_less, label, value != null && value > range.first) { onChange(value!! - 1) }
         OutlinedTextField(
             value = if (focused) typed else actual ?: stringResource(R.string.editor_mixed),
-            onValueChange = { text ->
+            onValueChange = { new ->
+                val text = latinDigits(new)
                 if (text.length > 5 || text.any { it !in '0'..'9' }) return@OutlinedTextField
                 typed = text
                 // "500" passes through "50": when it ends up out of range, that must not stay behind.
