@@ -166,22 +166,6 @@ fun Template.split(row: Int, column: Int): Template? {
     return updateRow(start) { r -> r.copy(cells = r.cells.map { if (it === cell) it.copy(colSpan = 1, rowSpan = 1) else it }) }
 }
 
-/** Changes every cell touching the range; blank slots become cells first. */
-fun Template.updateCells(range: GridRange, change: (Cell) -> Cell): Template {
-    val area = expand(range)
-    val covered = area.let { a -> (a.top..a.bottom).map { r -> columns.indices.map { c -> cellAt(r, c) != null } } }
-    return copy(rows = rows.mapIndexed { r, row ->
-        if (r !in area.top..area.bottom) return@mapIndexed row
-        val blanks = (area.left..area.right).filterNot { covered[r - area.top][it] }.map { Cell(it) }
-        row.copy(cells = (row.cells + blanks).sortedBy { it.column }.map { cell ->
-            // The position belongs to the grid, so a style or content edit can never move a cell.
-            if (area.contains(r, cell.column)) {
-                change(cell).copy(column = cell.column, colSpan = cell.colSpan, rowSpan = cell.rowSpan)
-            } else cell
-        })
-    })
-}
-
 /** Rescales columns to a new paper width, or null when the columns cannot fit. */
 fun Template.withPaperWidth(width: Int): Template? {
     if (width % 8 != 0 || width > Limits.MAX_PAPER_WIDTH || width < columns.size * MIN_COLUMN_WIDTH) return null

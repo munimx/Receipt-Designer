@@ -1,5 +1,6 @@
 package com.receiptdesigner.model
 
+import com.receiptdesigner.ui.editor.changeCells
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -60,7 +61,7 @@ class TemplateEditsTest {
     }
 
     @Test fun `editing fills blanks but cannot move cells`() {
-        val edited = t.split(1, 0)!!.updateCells(GridRange(1, 0, 2, 1)) {
+        val edited = t.split(1, 0)!!.changeCells(GridRange(1, 0, 2, 1)) {
             it.copy(column = 9, colSpan = 5, content = Content.Text("n"))
         }
         assertEquals(listOf("abc", "nnd", "nne", "xyz"), edited.grid())
@@ -92,7 +93,7 @@ class TemplateEditsTest {
                     5 -> now.moveRow(r, r2)
                     6, 7 -> now.merge(range)
                     8 -> now.split(r, c)
-                    9 -> now.updateCells(range) { it.copy(content = Content.Text("q")) }
+                    9 -> now.changeCells(range) { it.copy(content = Content.Text("q")) }
                     10 -> now.setRowType(r, RowType.entries.random(random))
                     else -> now.resizeColumn(c, random.nextInt(-50, 700))
                 }
