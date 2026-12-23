@@ -14,6 +14,9 @@ Everything here needs a real phone or printer. Do parts A and B on both phones.
 3. Tap the pencil on **Shop sale**. Drag a column edge, pinch to zoom, change a text, undo it.
 4. Turn the phone sideways while editing. Nothing is lost.
 5. Close the app from the recent-apps screen and open it again. Your changes are still there.
+6. In the editor, scroll by swiping on the row numbers, then resize a row by dragging the line under its number.
+   Both work with a normal finger.
+7. Have someone who reads Urdu check the preview of the **Urdu** receipt, in both Urdu fonts.
 
 ## B. With the printer
 1. Switch the printer on. Pair it in the phone's Bluetooth settings (the PIN is usually 0000 or 1234).
@@ -30,6 +33,11 @@ Everything here needs a real phone or printer. Do parts A and B on both phones.
 7. Switch Bluetooth off and print. The app says that Bluetooth is off.
 8. Print 3 copies. Three complete receipts come out.
 9. Scan a printed QR code and a printed barcode with a phone.
+10. Open the printer cover while a long receipt prints. If it stays on "Sending", tap **Stop printing**.
+    Close the cover and print again: it works.
+11. Take the battery out in the last centimetres. The app must not say "Sent to printer".
+12. After every print, look at the end: no stray character or extra line. (The app sends one empty byte to check the connection.)
+13. Remove the printer in Bluetooth settings, then pair it again beside the open app (split screen). It appears in the list by itself.
 
 If the end of a long receipt is missing or lines are broken, note the printer's model and which step it was.
 

@@ -83,3 +83,8 @@ Filled in where the document is silent:
 - A cell cannot merge across a repeating row.
 - Fonts: sans, mono, nastaliq (bundled Noto, OFL). Characters in no bundled font print as a box and warn.
 - A template wider than the printer cannot print; a narrower one prints at the left edge.
+- Pictures shrink to fit their cell but never grow, because enlarging makes them coarse on paper.
+- A receipt counts as given out once its first copy was sent whole: it then goes into history and its number is used up.
+- Long prints need the app to stay open. Printing on in the background would need a notification and a new permission.
+- Text is shaped and drawn by the app's own code (`render/Shaper.kt`, `render/FontFile.kt`), because Android's gives
+  different dots on different versions. On Android 8, rows that mix rare Arabic symbols can still come out in another order.
