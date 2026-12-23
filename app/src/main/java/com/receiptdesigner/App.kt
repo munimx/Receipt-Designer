@@ -2,6 +2,9 @@ package com.receiptdesigner
 
 import android.app.Application
 import android.content.Context
+import android.database.sqlite.SQLiteException
+import android.util.Log
+import android.widget.Toast
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Template
 import com.receiptdesigner.printer.BluetoothTransport
@@ -13,15 +16,20 @@ import com.receiptdesigner.storage.AppDatabase
 import com.receiptdesigner.storage.PrinterSettings
 import com.receiptdesigner.storage.Repository
 import com.receiptdesigner.storage.RoomRepository
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class App : Application() {
     /** For work that must finish even if its screen is closed, such as autosave and history. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, e -> Log.e("App", "Background work failed", e) },
+    )
     val repository: Repository by lazy { RoomRepository(AppDatabase.open(this)) }
     val renderer by lazy { Renderer(assets) }
     val printer = PrintService()
@@ -43,9 +51,14 @@ class App : Application() {
         if (!print(bitmap, copies, settings)) return false
         scope.launch {
             if (printer.state.first { it !is PrintState.Sending } is PrintState.Sent) {
-                repository.addHistory(template, data, System.currentTimeMillis())
-                repository.advanceReceiptNo()
-                repository.clearDraft(template.id)
+                try {
+                    repository.advanceReceiptNo()
+                    repository.addHistory(template, data, System.currentTimeMillis())
+                    repository.clearDraft(template.id)
+                } catch (e: SQLiteException) {
+                    Log.e("App", "Sent receipt was not recorded", e)
+                    withContext(Dispatchers.Main) { Toast.makeText(this@App, R.string.not_recorded, Toast.LENGTH_LONG).show() }
+                }
             }
         }
         return true

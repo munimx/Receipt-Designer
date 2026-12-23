@@ -17,4 +17,5 @@
     <string name="warn_image_unreadable">The image is damaged.</string>
     <string name="warn_invalid_value">A value is not valid, or a total is too large. %1$s</string>
     <string name="warn_too_tall">The receipt is too long to print.</string>
+    <string name="not_recorded">The receipt was sent, but it could not be saved in history. Check the free space on this phone.</string>
 </resources>
