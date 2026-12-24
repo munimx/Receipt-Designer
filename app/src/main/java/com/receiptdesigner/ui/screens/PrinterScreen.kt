@@ -66,6 +66,7 @@ import com.receiptdesigner.R
 import com.receiptdesigner.app
 import com.receiptdesigner.printer.PairedPrinters
 import com.receiptdesigner.printer.PrintState
+import com.receiptdesigner.printer.busy
 import com.receiptdesigner.printer.pairedPrinters
 import com.receiptdesigner.printer.testPattern
 import com.receiptdesigner.render.MonoBitmap
@@ -328,9 +329,11 @@ private fun TestPrint(vm: PrinterViewModel, settings: PrinterSettings, state: Pr
     if (settings.address.isEmpty()) Text(stringResource(R.string.screens_block_no_printer), color = MaterialTheme.colorScheme.error)
     Button(
         onClick = { app.print(pattern!!, 1, settings) },
-        enabled = pattern != null && settings.address.isNotEmpty() && state !is PrintState.Sending,
+        enabled = pattern != null && settings.address.isNotEmpty() && !state.busy,
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) { Text(stringResource(R.string.screens_print_test)) }
+    FeedButton(state, settings.address)
+    Help(R.string.screens_feed_help)
     Text(stringResource(R.string.screens_test_intro))
     if (pattern != null) ReceiptImage(pattern, Modifier.widthIn(max = 420.dp).fillMaxWidth())
     Text(stringResource(R.string.screens_test_edges))

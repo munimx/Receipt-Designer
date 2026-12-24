@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -180,6 +181,68 @@ class PrintServiceTest {
             advanceUntilIdle()
             assertEquals(PrintState.Failed(PrintError.CONNECTION_LOST, partlyPrinted = true), service.state.value)
         }
+    }
+
+    @Test fun `feeding moves paper from connecting until it is let go, and keeps the last result`() = runTest {
+        val service = service()
+        service.print(receipt, 1, 0, false, "Receipt") { FakeTransport() }
+        advanceUntilIdle()
+        val transport = FakeTransport()
+        assertTrue(service.feed("Feed") { transport })
+        assertEquals(PrintState.Feeding(PrintState.Sent), service.state.value)
+        assertTrue(service.state.value.receiptIsOut)
+        advanceTimeBy(810)
+        assertEquals(PrintState.Feeding(PrintState.Sent, moving = true), service.state.value)
+        assertFalse(service.print(receipt, 1, 0, false) { throw AssertionError("opened") })
+        assertFalse(service.feed("Feed") { throw AssertionError("opened") })
+        service.stopFeeding()
+        advanceUntilIdle()
+        assertEquals(11, transport.sent.size)
+        assertTrue(transport.sent.all { it.contentEquals(byteArrayOf(0x1B, 0x4A, 16)) })
+        assertEquals(1, transport.closes)
+        assertEquals(PrintState.Sent, service.state.value)
+        assertEquals("Receipt", service.label)
+
+        // Let go before it was connected: nothing moves. Dismissed meanwhile: the old result does not return.
+        val late = FakeTransport()
+        service.feed("Feed") { late }
+        service.stopFeeding()
+        service.dismiss()
+        advanceUntilIdle()
+        assertEquals(0, late.sent.size)
+        assertEquals(PrintState.Idle, service.state.value)
+    }
+
+    @Test fun `letting go ends a feed that the printer no longer takes`() {
+        val stuck = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val service = PrintService()
+        service.feed("Feed") {
+            object : PrinterTransport {
+                override fun connect() = Unit
+                override fun send(bytes: ByteArray) {
+                    stuck.countDown()
+                    closed.await()
+                    throw PrintException(PrintError.CONNECTION_LOST)
+                }
+                override fun close() = closed.countDown()
+            }
+        }
+        stuck.await()
+        service.stopFeeding()
+        val end = runBlocking { withTimeout(10_000) { service.state.first { !it.busy } } }
+        assertEquals(PrintState.Failed(PrintError.CONNECTION_LOST, partlyPrinted = false), end)
+    }
+
+    @Test fun `losing the printer while feeding is reported and not a partial print`() = runTest {
+        val service = service()
+        val transport = FakeTransport(failAfterSends = 3)
+        service.feed("Feed") { transport }
+        advanceUntilIdle()
+        assertEquals(PrintState.Failed(PrintError.CONNECTION_LOST, partlyPrinted = false), service.state.value)
+        assertEquals("Feed", service.label)
+        assertEquals(1, transport.closes)
+        assertFalse("the feed is over", service.state.value.busy)
     }
 
     @Test fun `a job can be stopped before and between copies`() = runTest {

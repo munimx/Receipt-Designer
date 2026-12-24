@@ -45,6 +45,7 @@ import com.receiptdesigner.R
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Template
 import com.receiptdesigner.printer.PrintState
+import com.receiptdesigner.printer.busy
 import com.receiptdesigner.render.RenderResult
 import com.receiptdesigner.render.Renderer
 import com.receiptdesigner.storage.PrinterSettings
@@ -176,6 +177,7 @@ private fun Controls(
                 onCopies(((count ?: 0) + 1).toString())
             }
         }
+        if (settings.address.isNotEmpty()) FeedButton(state, settings.address)
     }
     if (reason != null) Text(
         text(reason),
@@ -185,8 +187,8 @@ private fun Controls(
     )
     Button(
         onClick = { onPrint(count!!, settings) },
-        enabled = reason == null && state !is PrintState.Sending,
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 52.dp),
+        enabled = reason == null && !state.busy,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 52.dp),
     ) {
         Icon(painterResource(R.drawable.ic_print), null, Modifier.padding(end = 8.dp))
         Text(stringResource(if (again) R.string.screens_print_again else R.string.screens_print))

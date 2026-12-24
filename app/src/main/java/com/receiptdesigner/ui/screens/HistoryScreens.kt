@@ -29,6 +29,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.receiptdesigner.App
 import com.receiptdesigner.R
 import com.receiptdesigner.app
+import com.receiptdesigner.printer.job
 import com.receiptdesigner.storage.HistoryEntry
 import com.receiptdesigner.storage.Repository
 import kotlinx.coroutines.CancellationException
@@ -121,6 +122,6 @@ fun ReprintScreen(historyId: Long, onBack: () -> Unit, onPrinter: () -> Unit) {
         onBack = onBack,
         onPrinter = onPrinter,
         onPrint = { copies, printer -> vm.preview!!.run { app.print(result.bitmap, copies, printer, data.receiptNo) } },
-        status = { PrintStatus(state, app.printer.label, app.printer::dismiss, onPrinter) },
+        status = { PrintStatus(state.job, app.printer.label, app.printer::dismiss, onPrinter) },
     )
 }

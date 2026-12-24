@@ -19,6 +19,9 @@ sealed interface PrintState {
     data class Sending(val copy: Int, val copies: Int) : PrintState
     data object Sent : PrintState
 
+    /** Paper moves by hand; [moving] once connected. [before] is the last job's result, which stays valid. */
+    data class Feeding(val before: PrintState, val moving: Boolean = false) : PrintState
+
     /**
      * [partlyPrinted] is true if any image data may have reached the printer. [completeCopies] were
      * sent whole before the one that failed.
@@ -33,7 +36,21 @@ val PrintState.receiptIsOut: Boolean
         is PrintState.Sending -> copy > 1
         PrintState.Sent -> true
         is PrintState.Failed -> completeCopies > 0
+        is PrintState.Feeding -> before.receiptIsOut
     }
+
+/** The printer is in use, so nothing else can start. */
+val PrintState.busy: Boolean get() = this is PrintState.Sending || this is PrintState.Feeding
+
+/** The print job to tell the user about. */
+val PrintState.job: PrintState get() = if (this is PrintState.Feeding) before else this
+
+/**
+ * 2 mm at a time, at 25 mm/s. Slower than any printer feeds, so that no steps pile up in it and the paper
+ * stops when the finger lifts.
+ */
+private val FEED_STEP = receiptEnd(endFeed = 16, autoCut = false)
+private const val FEED_STEP_MILLIS = 80L
 
 /** Create once in the Application, so that a job outlives the screen that started it. */
 class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
@@ -47,6 +64,8 @@ class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
 
     @Volatile private var transport: PrinterTransport? = null
     @Volatile private var cancelled = false
+    @Volatile private var held = false
+    @Volatile private var feedTransport: PrinterTransport? = null
 
     /**
      * Starts a job and returns at once; false if one is already running. [endFeed] is in dots.
@@ -63,8 +82,8 @@ class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
         require(copies >= 1)
         val strips = imageStrips(bitmap)
         val end = receiptEnd(endFeed, autoCut)
-        val previous = _state.getAndUpdate { it as? PrintState.Sending ?: PrintState.Sending(1, copies) }
-        if (previous is PrintState.Sending) return false
+        val previous = _state.getAndUpdate { if (it.busy) it else PrintState.Sending(1, copies) }
+        if (previous.busy) return false
         this.label = label
         cancelled = false
         scope.launch { _state.value = run(strips, copies, end, endMillis(endFeed, autoCut), openTransport) }
@@ -72,7 +91,60 @@ class PrintService(dispatcher: CoroutineDispatcher = Dispatchers.IO) {
     }
 
     /** Clears a finished job's result once the user has seen it. */
-    fun dismiss() = _state.update { it as? PrintState.Sending ?: PrintState.Idle }
+    fun dismiss() = _state.update {
+        when (it) {
+            is PrintState.Sending -> it
+            is PrintState.Feeding -> it.copy(before = PrintState.Idle)
+            else -> PrintState.Idle
+        }
+    }
+
+    /**
+     * Moves paper until [stopFeeding]; false if the printer is in use. Success leaves the last job's result
+     * in place, a failure replaces it and is shown under [label].
+     */
+    fun feed(label: String, openTransport: () -> PrinterTransport): Boolean {
+        val previous = _state.getAndUpdate { if (it.busy) it else PrintState.Feeding(it) }
+        if (previous.busy) return false
+        held = true
+        scope.launch {
+            val error = runFeed(openTransport)
+            if (error != null) this@PrintService.label = label
+            _state.update { if (error == null) it.job else PrintState.Failed(error, partlyPrinted = false) }
+        }
+        return true
+    }
+
+    /** A printer that is out of paper may never take the last step, so the connection is closed after a second. */
+    fun stopFeeding() {
+        held = false
+        val feeding = feedTransport ?: return
+        scope.launch {
+            delay(1_000)
+            if (feedTransport === feeding) feeding.close()
+        }
+    }
+
+    private suspend fun runFeed(openTransport: () -> PrinterTransport): PrintError? {
+        try {
+            val transport = openTransport()
+            try {
+                transport.connect()
+                feedTransport = transport
+                if (held) _state.update { (it as PrintState.Feeding).copy(moving = true) }
+                while (held) {
+                    transport.send(FEED_STEP)
+                    delay(FEED_STEP_MILLIS)
+                }
+            } finally {
+                feedTransport = null
+                transport.close()
+            }
+            return null
+        } catch (e: PrintException) {
+            return e.error
+        }
+    }
 
     /**
      * Ends the running job, which then fails with [PrintError.CANCELLED]. The only way out when a printer

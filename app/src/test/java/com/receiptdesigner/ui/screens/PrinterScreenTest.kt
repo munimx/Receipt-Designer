@@ -7,21 +7,27 @@ import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import com.receiptdesigner.App
 import com.receiptdesigner.MainActivity
 import com.receiptdesigner.printer.NoScanAdapter
+import com.receiptdesigner.printer.PrintState
 import com.receiptdesigner.storage.PrinterSettings
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -147,6 +153,56 @@ class PrinterScreenTest {
         assertTrue(PrinterSocket.received.size() > 512 / 8 * 480)
         assertTrue("a test print is not a receipt", app.historyEntries().isEmpty())
         assertEquals(1, app.nextNumber())
+    }
+
+    private fun feedButton() = rule.shows("Hold to feed paper").let { rule.onNodeWithTag(FEED_BUTTON).performScrollTo() }
+
+    /** ESC J 16, which moves the paper 2 mm. */
+    private fun steps(): Int {
+        val bytes = PrinterSocket.received.toByteArray()
+        assertEquals(0, bytes.size % 3)
+        for (i in bytes.indices step 3) assertArrayEquals(byteArrayOf(0x1B, 0x4A, 16), bytes.copyOfRange(i, i + 3))
+        return bytes.size / 3
+    }
+
+    @Test fun `paper moves only while the button is held, even if the finger drifts`() {
+        app.pairPrinter()
+        open()
+        val button = feedButton()
+        assertEquals(0, steps())
+        button.performTouchInput { down(center) }
+        rule.waitUntil("some paper", 10_000) { steps() >= 2 }
+        rule.shows("let go to stop")
+        rule.onNodeWithText("Print test page").assertIsNotEnabled()
+        repeat(10) { button.performTouchInput { moveBy(Offset(0f, 30f)) } }
+        val drifted = steps()
+        rule.waitUntil("more paper", 10_000) { steps() >= drifted + 2 }
+        button.performTouchInput { up() }
+        rule.shows("Hold to feed paper")
+        val stopped = steps()
+        Thread.sleep(400)
+        assertEquals(stopped, steps())
+        rule.onNodeWithText("Print test page").assertIsEnabled()
+    }
+
+    @Test fun `closing the screen under the finger stops the paper`() {
+        app.pairPrinter()
+        open()
+        feedButton().performTouchInput { down(center) }
+        rule.waitUntil("some paper", 10_000) { steps() >= 1 }
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.shows("Templates")
+        rule.waitUntil("the end", 10_000) { app.printer.state.value == PrintState.Idle }
+    }
+
+    @Test fun `a printer that does not answer is reported when feeding`() {
+        app.pairPrinter()
+        PrinterSocket.connectError = IOException("off")
+        open()
+        feedButton().performTouchInput { down(center) }
+        rule.shows("Paper feed: The printer does not answer")
+        rule.onNodeWithTag(FEED_BUTTON).performTouchInput { up() }
+        assertEquals(0, steps())
     }
 
     @Test fun `a printer that is no longer paired is pointed out`() {

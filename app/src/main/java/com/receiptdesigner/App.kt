@@ -46,6 +46,10 @@ class App : Application() {
         return printer.print(bitmap, copies, settings.endFeed, settings.autoCut, label) { BluetoothTransport(this, settings.address) }
     }
 
+    /** Moves paper until `printer.stopFeeding()`. False if the printer is in use. */
+    fun feedPaper(address: String): Boolean =
+        printer.feed(getString(R.string.screens_feed_label)) { BluetoothTransport(this, address) }
+
     /**
      * Prints a new receipt. Once the first copy was sent, the receipt goes into history and its number is
      * used up, even if a later copy fails; the draft is cleared at the end. Reprints use [print] alone.

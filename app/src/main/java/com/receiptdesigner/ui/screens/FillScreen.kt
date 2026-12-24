@@ -49,6 +49,7 @@ import com.receiptdesigner.model.Item
 import com.receiptdesigner.model.formatMoney
 import com.receiptdesigner.model.subtotal
 import com.receiptdesigner.printer.PrintState
+import com.receiptdesigner.printer.job
 import com.receiptdesigner.ui.IconAction
 import kotlinx.coroutines.flow.catch
 
@@ -62,8 +63,8 @@ fun FillScreen(templateId: String, onBack: () -> Unit, onPrinter: () -> Unit) {
     val status: @Composable ColumnScope.() -> Unit = {
         PrintStatus(
             // A sent receipt keeps offering the next one, even if another screen closed the result.
-            if (vm.sent && state == PrintState.Idle) PrintState.Sent else state,
-            label = if (state == PrintState.Idle) "" else app.printer.label,
+            if (vm.sent && state.job == PrintState.Idle) PrintState.Sent else state.job,
+            label = if (state.job == PrintState.Idle) "" else app.printer.label,
             // Not before history and receipt number have caught up with the job.
             onDismiss = app.printer::dismiss.takeUnless { vm.printing || vm.sent && state !is PrintState.Failed },
             onPrinter = onPrinter,

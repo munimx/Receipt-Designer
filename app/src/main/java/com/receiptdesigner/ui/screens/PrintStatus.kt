@@ -30,10 +30,11 @@ import com.receiptdesigner.R
 import com.receiptdesigner.app
 import com.receiptdesigner.printer.PrintError
 import com.receiptdesigner.printer.PrintState
+import com.receiptdesigner.printer.job
 
 /**
  * What a print job is doing or how it ended, in plain words. Never says "printed": only the paper shows
- * that. [label] says what was printed, because the result can appear on the screen of another receipt.
+ * that. Pass [PrintState.job], as feeding has its own button. [label] says what was printed, because the result can appear on the screen of another receipt.
  */
 @Composable
 fun PrintStatus(
@@ -92,11 +93,11 @@ fun PrintStatus(
 
 /** For screens that only watch a job started elsewhere. */
 fun printStatusBar(state: PrintState, label: String, onDismiss: () -> Unit, onPrinter: (() -> Unit)?): (@Composable ColumnScope.() -> Unit)? =
-    if (state == PrintState.Idle) null else ({ PrintStatus(state, label, onDismiss, onPrinter) })
+    if (state.job == PrintState.Idle) null else ({ PrintStatus(state.job, label, onDismiss, onPrinter) })
 
 @Composable
 private fun statusTitle(state: PrintState): String = when (state) {
-    PrintState.Idle -> ""
+    PrintState.Idle, is PrintState.Feeding -> ""
     is PrintState.Sending -> stringResource(R.string.screens_sending, state.copy, state.copies)
     PrintState.Sent -> stringResource(R.string.screens_sent)
     is PrintState.Failed -> stringResource(
@@ -113,7 +114,7 @@ private fun statusTitle(state: PrintState): String = when (state) {
 
 @Composable
 private fun statusHelp(state: PrintState): String? = when (state) {
-    PrintState.Idle -> null
+    PrintState.Idle, is PrintState.Feeding -> null
     is PrintState.Sending -> stringResource(R.string.screens_sending_help)
     PrintState.Sent -> stringResource(R.string.screens_sent_help)
     is PrintState.Failed -> stringResource(
