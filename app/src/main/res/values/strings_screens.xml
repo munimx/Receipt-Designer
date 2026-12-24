@@ -154,9 +154,9 @@
     <string name="screens_open_bluetooth_settings">Open Bluetooth settings</string>
     <string name="screens_no_settings">This settings page could not be opened.</string>
     <string name="screens_after_receipt">After each receipt</string>
-    <string name="screens_end_feed">Extra paper in dots</string>
-    <string name="screens_end_feed_help">About %1$d mm. 8 dots are 1 mm.</string>
-    <string name="screens_end_feed_error">From 0 to %1$d dots. 8 dots are 1 mm.</string>
+    <string name="screens_tear_gap">Blank paper above a receipt, in mm</string>
+    <string name="screens_tear_gap_help">The app leaves the same below. To measure it, print the test page twice, tear each one off at the bar, and measure the blank strip at the top of the second.</string>
+    <string name="screens_tear_gap_error">From 0 to %1$d mm.</string>
     <string name="screens_auto_cut">Cut the paper</string>
     <string name="screens_auto_cut_help">Only for printers with a cutter.</string>
     <string name="screens_test_print">Test print</string>
@@ -165,4 +165,5 @@
     <string name="screens_test_edges">1. A line runs down both the left and the right edge. If the right one is missing, the paper width above is too large.</string>
     <string name="screens_test_ruler">2. The last number of the ruler is %1$d. If the picture ends well before the edge of the paper, choose a larger width.</string>
     <string name="screens_test_lines">3. The slanted lines have no gaps or steps. If they do, charge the printer, keep it near the phone and print the test again.</string>
+    <string name="screens_test_margins">4. Torn off at the bar, the blank strips above and below are the same height. If not, correct the blank paper setting above.</string>
 </resources>

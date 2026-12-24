@@ -38,7 +38,9 @@ Everything here needs a real phone or printer. Do parts A and B on both phones.
     Close the cover and print again: it works.
 11. Take the battery out in the last centimetres. The app must not say "Sent to printer".
 12. After every print, look at the end: no stray character or extra line. (The app sends one empty byte to check the connection.)
-13. Remove the printer in Bluetooth settings, then pair it again beside the open app (split screen). It appears in the list by itself.
+13. Print the test page twice, tearing each off at the bar. On the second, the blank strips above and below are the
+    same height. If not, measure the top one and enter it under **After each receipt** on the printer screen.
+14. Remove the printer in Bluetooth settings, then pair it again beside the open app (split screen). It appears in the list by itself.
 
 If the end of a long receipt is missing or lines are broken, note the printer's model and which step it was.
 

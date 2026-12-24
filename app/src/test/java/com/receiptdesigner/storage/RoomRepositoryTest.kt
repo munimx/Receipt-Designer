@@ -1,6 +1,7 @@
 package com.receiptdesigner.storage
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.receiptdesigner.model.Cell
 import com.receiptdesigner.model.Content
@@ -62,6 +63,22 @@ class RoomRepositoryTest {
         val entry = repo.history.first().single()
         assertEquals(HistoryEntry(entry.id, "A", "7", 99), entry)
         assertEquals(t to data, repo.historyReceipt(entry.id))
+    }
+
+    @Test fun `as much paper is left below a receipt as above, and version 1 settings carry over`() = runBlocking {
+        assertEquals(240, PrinterSettings(tearGapMm = 15).endFeed)
+        assertEquals("the cutter reaches the first 15 mm itself", 120, PrinterSettings(tearGapMm = 15, autoCut = true).endFeed)
+        // Old dots and cutter to new mm.
+        for ((old, mm) in listOf((96 to 0) to 15, (0 to 0) to 0, (160 to 0) to 10, (1000 to 0) to 50, (96 to 1) to 12, (1000 to 1) to 50)) {
+            repo.savePrinterSettings(PrinterSettings("00:11", "Printer"))
+            db.close()
+            SQLiteDatabase.openDatabase(context.getDatabasePath("receipts.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
+                it.execSQL("UPDATE settings SET printer_endFeed = ${old.first}, printer_autoCut = ${old.second}")
+                it.version = 1 // the tables are the same
+            }
+            reopen()
+            assertEquals(PrinterSettings("00:11", "Printer", 384, mm, old.second == 1), repo.printerSettings.first())
+        }
     }
 
     @Test fun `defaults before anything is stored`() = runBlocking {

@@ -133,13 +133,13 @@ class PrinterScreenTest {
         rule.onNodeWithText("Other width").performScrollTo().performClick()
         rule.field("Width in dots").performScrollTo().performTextReplacement("512")
         rule.field("Width in dots").performTextReplacement("513")
-        rule.field("Extra paper").performScrollTo().performTextReplacement("240")
-        rule.shows("About 30 mm")
-        // Typed one after the other, as on a phone: 9, 96, 965 must not stay behind.
-        for (typed in listOf("9", "96", "965", "9655")) rule.field("Extra paper").performTextReplacement(typed)
-        rule.shows("From 0 to 1000 dots")
+        rule.field("Blank paper above").performScrollTo().performTextReplacement("20")
+        rule.waitUntil("the gap", 10_000) { app.settings().tearGapMm == 20 }
+        // Typed one after the other, as on a phone: 9 must not stay behind.
+        for (typed in listOf("9", "96")) rule.field("Blank paper above").performTextReplacement(typed)
+        rule.shows("From 0 to 50 mm")
         rule.onNodeWithText("Cut the paper", substring = true).performScrollTo().performClick()
-        val expected = PrinterSettings(PRINTER, "MTP-II", paperWidth = 512, endFeed = 96, autoCut = true)
+        val expected = PrinterSettings(PRINTER, "MTP-II", paperWidth = 512, tearGapMm = 15, autoCut = true)
         rule.waitUntil("the settings", 10_000) { app.settings() == expected }
         rule.shows("The last number of the ruler is 512.")
         rule.onNodeWithText("Print test page").performScrollTo().assertIsEnabled().performClick()

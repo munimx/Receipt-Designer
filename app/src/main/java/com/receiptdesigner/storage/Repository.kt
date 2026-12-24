@@ -1,8 +1,11 @@
 package com.receiptdesigner.storage
 
+import androidx.room.ColumnInfo
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Template
 import kotlinx.coroutines.flow.Flow
+
+private const val DOTS_PER_MM = 8
 
 data class TemplateSummary(val id: String, val name: String, val updatedAt: Long)
 
@@ -13,10 +16,16 @@ data class PrinterSettings(
     val address: String = "",
     val name: String = "",
     val paperWidth: Int = 384,
-    /** Dots fed after the receipt so it clears the tear bar. */
-    val endFeed: Int = 96,
+    /** From the print head to the tear bar or cutter. This much paper is always blank above a receipt. */
+    @ColumnInfo(name = "endFeed") val tearGapMm: Int = 15,
     val autoCut: Boolean = false,
-)
+) {
+    /**
+     * Dots to feed after a receipt, so that as much paper is blank below it as above. Tearing by hand needs
+     * the gap twice: once to reach the bar, once as the margin. The cut command does the first part itself.
+     */
+    val endFeed: Int get() = tearGapMm * DOTS_PER_MM * if (autoCut) 1 else 2
+}
 
 /** Everything the app keeps on the phone. Suspend functions are main-safe. */
 interface Repository {

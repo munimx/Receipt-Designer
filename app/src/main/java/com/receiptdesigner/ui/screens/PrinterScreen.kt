@@ -79,8 +79,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val MAX_END_FEED = 1000
-private const val DOTS_PER_MM = 8
+private const val MAX_TEAR_GAP_MM = 50
 
 class PrinterViewModel(private val app: App, private val repo: Repository = app.repository) : ViewModel() {
     /** Null until loaded. */
@@ -177,7 +176,7 @@ fun PrinterScreen(onBack: () -> Unit) {
                 if (width != null) vm.change(vm.settings!!.copy(paperWidth = width))
             }
             Heading(R.string.screens_after_receipt)
-            EndFeed(settings.endFeed) { vm.change(vm.settings!!.copy(endFeed = it)) }
+            TearGap(settings.tearGapMm) { vm.change(vm.settings!!.copy(tearGapMm = it)) }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .toggleable(settings.autoCut, role = Role.Switch) { vm.change(vm.settings!!.copy(autoCut = it)) },
@@ -296,28 +295,28 @@ private fun Devices(vm: PrinterViewModel, settings: PrinterSettings) {
 }
 
 @Composable
-private fun EndFeed(initial: Int, onFeed: (Int) -> Unit) {
+private fun TearGap(initial: Int, onGap: (Int) -> Unit) {
     var typed by rememberSaveable { mutableStateOf(initial.toString()) }
     /** What a refused number goes back to, instead of keeping its first digits. */
     var accepted by rememberSaveable { mutableStateOf(initial) }
-    val dots = typed.toIntOrNull()?.takeIf { it in 0..MAX_END_FEED }
+    val mm = typed.toIntOrNull()?.takeIf { it in 0..MAX_TEAR_GAP_MM }
     OutlinedTextField(
         value = typed,
         onValueChange = { new ->
-            typed = digits(new).take(4)
-            onFeed(typed.toIntOrNull()?.takeIf { it in 0..MAX_END_FEED } ?: accepted)
+            typed = digits(new).take(2)
+            onGap(typed.toIntOrNull()?.takeIf { it in 0..MAX_TEAR_GAP_MM } ?: accepted)
         },
-        label = { Text(stringResource(R.string.screens_end_feed)) },
+        label = { Text(stringResource(R.string.screens_tear_gap)) },
         supportingText = {
             Text(
-                if (dots == null) stringResource(R.string.screens_end_feed_error, MAX_END_FEED)
-                else stringResource(R.string.screens_end_feed_help, dots / DOTS_PER_MM),
+                if (mm == null) stringResource(R.string.screens_tear_gap_error, MAX_TEAR_GAP_MM)
+                else stringResource(R.string.screens_tear_gap_help),
             )
         },
-        isError = dots == null,
+        isError = mm == null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused && dots != null) accepted = dots },
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused && mm != null) accepted = mm },
     )
 }
 
@@ -337,4 +336,5 @@ private fun TestPrint(vm: PrinterViewModel, settings: PrinterSettings, state: Pr
     Text(stringResource(R.string.screens_test_edges))
     Text(stringResource(R.string.screens_test_ruler, settings.paperWidth))
     Text(stringResource(R.string.screens_test_lines))
+    Text(stringResource(R.string.screens_test_margins))
 }

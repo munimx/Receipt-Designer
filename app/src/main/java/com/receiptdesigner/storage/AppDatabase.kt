@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 // JSON is kept as UTF-8 blobs and read in pieces: Android cannot return a row above 2 MB, and a
@@ -93,9 +95,20 @@ interface AppDao {
     suspend fun putSettings(row: SettingsRow)
 }
 
+/**
+ * endFeed held the dots fed after a receipt and now holds [PrinterSettings.tearGapMm]. A length somebody chose
+ * stays as it was; the old default of 96 was too short to tear at, so it becomes the new default.
+ */
+private val GAP_IN_MM = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(
+        "UPDATE settings SET printer_endFeed = MIN(50, CASE WHEN printer_autoCut THEN printer_endFeed / 8 " +
+            "WHEN printer_endFeed = 96 THEN 15 ELSE (printer_endFeed + 8) / 16 END)",
+    )
+}
+
 @Database(
     entities = [TemplateRow::class, DraftRow::class, HistoryRow::class, SettingsRow::class],
-    version = 1,
+    version = 2,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AppDao
@@ -103,6 +116,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         /** Open once per process. */
         fun open(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "receipts.db").build()
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "receipts.db")
+                .addMigrations(GAP_IN_MM).build()
     }
 }
