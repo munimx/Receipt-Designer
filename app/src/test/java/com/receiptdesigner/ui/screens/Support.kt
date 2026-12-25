@@ -37,6 +37,9 @@ import org.robolectric.shadows.ShadowBluetoothSocket
 /** The printer at the other end of the radio. Robolectric's own socket blocks after 1 KB that nobody reads. */
 @Implements(BluetoothSocket::class)
 class PrinterSocket : ShadowBluetoothSocket() {
+    /** Not shared: the job of the test before may close its socket late. */
+    private val closed = CountDownLatch(1)
+
     @Implementation
     override fun connect() {
         beforeConnect()
@@ -62,7 +65,6 @@ class PrinterSocket : ShadowBluetoothSocket() {
     companion object {
         /** Out of paper: takes no more, and says nothing until the socket is closed. */
         var stuckAfterBytes = Int.MAX_VALUE
-        private var closed = CountDownLatch(1)
         var connectError: Exception? = null
         var beforeConnect: () -> Unit = {}
         var failAfterBytes = Int.MAX_VALUE
@@ -74,7 +76,6 @@ class PrinterSocket : ShadowBluetoothSocket() {
             failAfterBytes = Int.MAX_VALUE
             received.reset()
             stuckAfterBytes = Int.MAX_VALUE
-            closed = CountDownLatch(1)
         }
     }
 }
