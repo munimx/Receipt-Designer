@@ -15,10 +15,10 @@ import com.receiptdesigner.model.toJson
 import java.security.MessageDigest
 
 /** Raise it when the starters change, and extend `updateStarters` for phones that have the old ones. */
-internal const val STARTERS_VERSION = 3
+internal const val STARTERS_VERSION = 4
 
 /** The one saved last is on top of the list. */
-internal fun starterTemplates() = listOf(simpleToken(), restaurantBill(), shopSale(), invoice())
+internal fun starterTemplates() = listOf(simpleToken(), restaurantBill(), shopSale(), invoice(), medicalStore())
 
 /** The new look of a starter from app 1.0 to 1.2 with the same id and name, or null if [old] is anything else. */
 internal fun newStarterFor(old: Template): Template? {
@@ -79,6 +79,34 @@ internal fun invoice() = Template(
         blank(),
         full("{note}", span = 3),
         line(3),
+    ),
+)
+
+internal fun medicalStore() = Template(
+    name = "Medical store",
+    paperWidth = 384,
+    margin = DEFAULT_MARGIN,
+    columns = listOf(132, 36, 64, 88),
+    fields = listOf(
+        Field("store", "Store name", default = "MEDICAL STORE", required = true),
+        Field("address", "Address, first line", default = "Shop number, Road"),
+        Field("area", "Address, second line", default = "Area, City"),
+        Field("license", "License number", default = "00-000-0000-00000P"),
+        Field("customer", "Customer", default = "Walk-in customer"),
+    ),
+    rows = listOf(
+        full("{store}", CENTER.copy(bold = true, sizeDots = 40, overflow = Overflow.SHRINK, minSizeDots = 28)),
+        full("{address}", CENTER),
+        full("{area}", CENTER),
+        full("Lic # {license}", CENTER),
+        blank(),
+        Row(cells = listOf(cell(0, 1, "No. {receiptNo}", TEXT), cell(1, 3, "{date} {time}", RIGHT))),
+        full("M/s: {customer}"),
+        rule(),
+    ) + itemTable(rule(), "Item Name") + listOf(
+        rule(),
+        full("Total items: {items.count}"),
+        Row(cells = listOf(cell(0, 2, "Gross Total:", RIGHT.copy(bold = true)), cell(2, 2, "{subtotal}", NUMBER.copy(bold = true)))),
     ),
 )
 
@@ -183,13 +211,16 @@ private fun line(span: Int = 4) = Row(
     ),
 )
 
-private fun itemTable() = listOf(
+/** A solid line across all four columns. */
+private fun rule() = Row(cells = listOf(Cell(0, colSpan = 4, content = Content.Line(), style = Style(padding = Edges(top = 6, bottom = 6)))))
+
+private fun itemTable(divider: Row = line(), nameHeading: String = "Item") = listOf(
     Row(
-        cells = listOf("Item", "Qty", "Price", "Total").mapIndexed { c, name ->
+        cells = listOf(nameHeading, "Qty", "Price", "Total").mapIndexed { c, name ->
             cell(c, 1, name, if (c == 0) HEAD else HEAD.copy(hAlign = HAlign.RIGHT))
         },
     ),
-    line(),
+    divider,
     Row(
         type = RowType.REPEAT,
         cells = listOf(

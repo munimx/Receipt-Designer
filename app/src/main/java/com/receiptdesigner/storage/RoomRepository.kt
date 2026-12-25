@@ -109,8 +109,12 @@ class RoomRepository(private val db: AppDatabase) : Repository {
     override suspend fun seedStarters() = transaction {
         val seeded = dao.currentSettings()?.startersSeeded ?: 0
         if (seeded < STARTERS_VERSION) {
-            if (seeded == 0) starterTemplates().forEach { save(it) } else updateStarters()
-            if (seeded == 1) save(invoice()) // later versions had it already, under another name
+            if (seeded == 0) starterTemplates().forEach { save(it) }
+            else {
+                if (seeded < 3) updateStarters()
+                if (seeded == 1) save(invoice()) // later versions had it already, under another name
+                save(medicalStore())
+            }
             updateSettings { it.copy(startersSeeded = STARTERS_VERSION) }
         }
     }

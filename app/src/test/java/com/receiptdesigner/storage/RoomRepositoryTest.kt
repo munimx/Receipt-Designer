@@ -206,8 +206,8 @@ class RoomRepositoryTest {
     @Test fun `starters are added once even when seeded concurrently`() = runBlocking {
         List(10) { async(Dispatchers.Default) { repo.seedStarters() } }.awaitAll()
         val seeded = repo.templates.first()
-        assertEquals(setOf("Invoice", "Shop sale", "Restaurant bill", "Simple token"), seeded.map { it.name }.toSet())
-        assertEquals(4, seeded.size)
+        assertEquals(setOf("Medical store", "Invoice", "Shop sale", "Restaurant bill", "Simple token"), seeded.map { it.name }.toSet())
+        assertEquals(5, seeded.size)
         seeded.forEach { repo.delete(it.id) }
         reopen()
         repo.seedStarters()
@@ -228,7 +228,7 @@ class RoomRepositoryTest {
         db.dao().putSettings(SettingsRow(nextReceiptNo = 7, startersSeeded = 1))
         repeat(2) { repo.seedStarters() }
 
-        assertEquals(listOf("Invoice", "Queue", "Restaurant bill", "Shop sale"), repo.templates.first().map { it.name }.sorted())
+        assertEquals(listOf("Invoice", "Medical store", "Queue", "Restaurant bill", "Shop sale"), repo.templates.first().map { it.name }.sorted())
         assertTrue(repo.template(shop.id)!!.isNew())
         assertTrue(repo.template(token.id)!!.isNew())
         assertEquals(edited, repo.template(edited.id))
@@ -246,7 +246,7 @@ class RoomRepositoryTest {
         db.dao().putSettings(SettingsRow(startersSeeded = 2))
         repo.seedStarters()
 
-        assertEquals(listOf("City Pharmacy", "Invoice", "My shop", "Restaurant bill", "Shop sale", "Simple token"), repo.templates.first().map { it.name }.sorted())
+        assertEquals(listOf("City Pharmacy", "Invoice", "Medical store", "My shop", "Restaurant bill", "Shop sale", "Simple token"), repo.templates.first().map { it.name }.sorted())
         assertEquals("Invoice", repo.template(medical.id)!!.name)
         for (t in old) assertTrue(t.name, repo.template(t.id)!!.isNew())
         assertEquals(mine, repo.template("mine"))
@@ -255,6 +255,21 @@ class RoomRepositoryTest {
         assertEquals("City", draft.values["store"])
         assertNull("the license must not turn up in another field", draft.values.filterKeys { it != "license" }.values.find { it == "77" })
         assertEquals("Tea", draft.items.single().name)
+    }
+
+    @Test fun `an update from 1_3 only adds the medical store, once`() = runBlocking {
+        // Imported on purpose after the starters were renewed, so it is not one of them.
+        val imported = starters("1.2").single { it.name == "Medical store" }
+        val mine = invoice().copy(id = "mine", name = "Mine")
+        for (t in listOf(imported, mine)) repo.save(t)
+        db.dao().putSettings(SettingsRow(startersSeeded = 3))
+        repeat(2) { repo.seedStarters() }
+
+        val now = repo.templates.first()
+        assertEquals(listOf("Medical store", "Medical store 2", "Mine"), now.map { it.name }.sorted())
+        assertEquals(imported, repo.template(imported.id))
+        assertEquals(mine, repo.template("mine"))
+        assertTrue(repo.template(now.single { it.id != imported.id && it.id != "mine" }.id)!!.isNew())
     }
 
     @Test fun `each old starter turns into its own successor`() {
@@ -268,7 +283,7 @@ class RoomRepositoryTest {
     }
 
     @Test fun `starters are valid and use only known placeholders`() {
-        val builtIn = setOf("subtotal", "date", "time", "receiptNo", "item.name", "item.qty", "item.price", "item.total")
+        val builtIn = setOf("subtotal", "date", "time", "receiptNo", "items.count", "item.name", "item.qty", "item.price", "item.total")
         for (t in starterTemplates()) {
             assertEquals(t.name, emptyList<String>(), t.problems())
             assertEquals(384, t.paperWidth)

@@ -89,7 +89,11 @@ Filled in where the document is silent:
   page has none, because it shows the edges.
 - Text without a size of its own follows the paper (owner, 2026-12-25): 32 letters fit between the margins with up to 3
   columns and 6 more for each further column, at sizes from 34 down to 16. A new column takes an equal share from all others.
-- Starters are general, for any shop (owner, 2026-12-25).
+- Starters are general, for any shop (owner, 2026-12-25). **Medical store** is the one for a trade, laid out like a pharmacy
+  receipt the owner showed, without its phone numbers, remarks, reference, rack number, discount and net total.
+- Two templates never get the same name (owner, 2026-12-25): the later one gets a number, as in "Invoice 2". **Duplicate**
+  asks for the name first and proposes that one.
+- `{items.count}` is the number of different items, not the sum of their quantities.
 - Fonts: receipt (Inconsolata), sans, mono, nastaliq (Noto), all bundled and OFL. Characters in no bundled font print as a box and warn.
 - A template wider than the printer cannot print; a narrower one prints at the left edge.
 - Pictures shrink to fit their cell but never grow, because enlarging makes them coarse on paper.
