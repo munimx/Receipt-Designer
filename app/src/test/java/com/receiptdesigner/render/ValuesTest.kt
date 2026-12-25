@@ -47,6 +47,8 @@ class ValuesTest {
         shows("Madina 7 03-12-2026 09:05", "{shop} {receiptNo} {date} {time}")
         shows("3 x 1,250 = 3,750 L Tea", "{item.qty} x {item.price} = {item.total} {item.size} {item.name}")
         shows("3,750", "{subtotal}")
+        shows("1", "{items.count}")
+        shows("0", "{items.count}", data.copy(items = emptyList()))
         shows("12,500|1.5|31-01-2027", "{paid}|{count}|{due}", data.copy(values = mapOf("paid" to "1250000", "count" to "1.5", "due" to "2027-01-31")))
         shows("Salam", "{greeting}")
         shows("", "{note}{paid}{count}{due}{item.off}")

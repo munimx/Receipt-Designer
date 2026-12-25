@@ -64,6 +64,7 @@ class FormFieldsTest {
         )
         assertFalse(template("{itemCount} {shop}", fields = listOf(Field("itemCount"))).usesItems())
         assertTrue(template("{subtotal}").usesItems())
+        assertTrue(template("{items.count}").usesItems())
         assertTrue(template("x", RowType.REPEAT).usesItems())
         assertTrue(template("x", fields = listOf(Field("item.size"))).usesItems())
     }

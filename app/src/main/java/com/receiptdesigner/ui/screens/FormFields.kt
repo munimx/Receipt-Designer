@@ -47,7 +47,7 @@ fun Template.usesItems(): Boolean = fields.any { isItemKey(it.key) } || rows.any
             is Content.Barcode -> content.value
             else -> ""
         }
-        "{item." in text || "{subtotal}" in text
+        "{item." in text || "{items.count}" in text || "{subtotal}" in text
     }
 }
 

@@ -230,7 +230,8 @@ fun Template.insertable(repeating: Boolean): List<Insertable> {
     ) + fields(item)
     return (if (repeating) ofItem else emptyList()) + fields(receipt) + listOf(
         Insertable("receiptNo", "", R.string.editor_receipt_no), Insertable("date", "", R.string.editor_date),
-        Insertable("time", "", R.string.editor_time), Insertable("subtotal", "", R.string.editor_subtotal),
+        Insertable("time", "", R.string.editor_time), Insertable("items.count", "", R.string.editor_item_count),
+        Insertable("subtotal", "", R.string.editor_subtotal),
     )
 }
 

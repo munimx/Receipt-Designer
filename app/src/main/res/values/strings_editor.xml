@@ -83,6 +83,7 @@
     <string name="editor_receipt_no">Receipt number</string>
     <string name="editor_date">Date</string>
     <string name="editor_time">Time</string>
+    <string name="editor_item_count">Number of items</string>
     <string name="editor_subtotal">Total of all items</string>
 
     <string name="editor_auto_size">Automatic size</string>

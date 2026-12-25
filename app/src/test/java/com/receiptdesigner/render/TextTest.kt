@@ -127,6 +127,11 @@ class TextTest {
             assertEquals(key, shown("{$key}", clip.copy(overflow = Overflow.SHRINK)).bitmap, result.bitmap)
         }
         assertEquals(setOf(WarningKind.CLIPPED), shown("{note}", clip).kinds)
+        val many = data.copy(items = List(120) { data.items[0] })
+        fun total(overflow: Overflow) = renderer.render(
+            template(listOf(100, 28), row(text("{items.count}{items.count}{items.count}", style = clip.copy(overflow = overflow)))), many,
+        )
+        assertEquals("the number of items", total(Overflow.SHRINK).bitmap, total(Overflow.CLIP).bitmap)
         // Not even one digit fits: refused, not cut.
         assertEquals(setOf(WarningKind.DOES_NOT_FIT), renderer.render(
             template(listOf(8, 8), row(text("{paid}", style = clip.copy(minSizeDots = 40))), fields = fields), data,

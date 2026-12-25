@@ -14,8 +14,9 @@ import java.time.LocalDate
 /** Longer text is cut and reported as DOES_NOT_FIT; at ordinary sizes it exceeds [MAX_HEIGHT] anyway. */
 internal const val MAX_TEXT_CHARS = 20_000
 
-private val PLACEHOLDER = Regex("\\{((?:item\\.)?[A-Za-z][A-Za-z0-9_]*)\\}")
-private val BUILT_IN_AMOUNTS = setOf("subtotal", "item.qty", "item.price", "item.total")
+/** The dot in items.count keeps it apart from every field a user can make. */
+private val PLACEHOLDER = Regex("\\{((?:item\\.)?[A-Za-z][A-Za-z0-9_]*|items\\.count)\\}")
+private val BUILT_IN_AMOUNTS = setOf("subtotal", "items.count", "item.qty", "item.price", "item.total")
 private val INTEGER = Regex("-?[0-9]+")
 private val DECIMAL = Regex("-?[0-9]+(\\.[0-9]+)?")
 private val TIME = Regex("([01][0-9]|2[0-3]):[0-5][0-9]")
@@ -119,6 +120,7 @@ internal class Values(private val template: Template, private val data: ReceiptD
                 if (it.isNotEmpty() && !it.matches(TIME)) warn(WarningKind.INVALID_VALUE, key)
             }
             "subtotal" -> money(data.subtotal, key, warn)
+            "items.count" -> data.items.size.toString()
             "item.name" -> item!!.name
             "item.qty" -> item!!.qty.toString()
             "item.price" -> money(item!!.price, key, warn)
