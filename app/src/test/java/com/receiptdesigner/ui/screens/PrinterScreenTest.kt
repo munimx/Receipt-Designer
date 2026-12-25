@@ -157,12 +157,39 @@ class PrinterScreenTest {
 
     private fun feedButton() = rule.shows("Hold to feed paper").let { rule.onNodeWithTag(FEED_BUTTON).performScrollTo() }
 
-    /** ESC J 16, which moves the paper 2 mm. */
+    /** ESC J 8, which moves the paper 1 mm. Nothing else may move it. */
     private fun steps(): Int {
         val bytes = PrinterSocket.received.toByteArray()
-        assertEquals(0, bytes.size % 3)
-        for (i in bytes.indices step 3) assertArrayEquals(byteArrayOf(0x1B, 0x4A, 16), bytes.copyOfRange(i, i + 3))
-        return bytes.size / 3
+        var steps = 0
+        var i = 0
+        while (i < bytes.size) i += when (bytes[i].toInt() to bytes[i + 1].toInt()) {
+            0x1B to 0x40 -> 2
+            0x1D to 0x72 -> 3
+            0x1B to 0x4A -> 3.also { assertEquals(8, bytes[i + 2].toInt()); steps++ }
+            else -> throw AssertionError("byte $i of ${bytes.toList()}")
+        }
+        return steps
+    }
+
+    @Test fun `the printer is connected before the button is pressed, and let go with the screen`() {
+        app.pairPrinter()
+        PrinterSocket.answers = true
+        var connects = 0
+        PrinterSocket.beforeConnect = { connects++ }
+        open()
+        val button = feedButton()
+        rule.waitUntil("a connection", 10_000) { PrinterSocket.received.size() >= 7 } // asked, and reset again
+        repeat(2) {
+            val before = steps()
+            button.performTouchInput { down(center) }
+            rule.waitUntil("some paper", 10_000) { steps() >= before + 3 }
+            button.performTouchInput { up() }
+            rule.shows("Hold to feed paper")
+        }
+        assertEquals(1, connects)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.waitUntil("a new connection", 10_000) { connects == 2 }
     }
 
     @Test fun `paper moves only while the button is held, even if the finger drifts`() {

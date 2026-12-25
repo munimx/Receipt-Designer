@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
@@ -183,6 +184,10 @@ class PrintServiceTest {
         }
     }
 
+    private val step = byteArrayOf(0x1B, 0x4A, 8)
+    private val ask = byteArrayOf(0x1D, 0x72, 1)
+    private fun FakeTransport.steps() = sent.count { it.take(3) == step.toList() }
+
     @Test fun `feeding moves paper from connecting until it is let go, and keeps the last result`() = runTest {
         val service = service()
         service.print(receipt, 1, 0, false, "Receipt") { FakeTransport() }
@@ -191,14 +196,16 @@ class PrintServiceTest {
         assertTrue(service.feed("Feed") { transport })
         assertEquals(PrintState.Feeding(PrintState.Sent), service.state.value)
         assertTrue(service.state.value.receiptIsOut)
-        advanceTimeBy(810)
+        advanceTimeBy(500 + 810) // it does not answer the first question
         assertEquals(PrintState.Feeding(PrintState.Sent, moving = true), service.state.value)
         assertFalse(service.print(receipt, 1, 0, false) { throw AssertionError("opened") })
         assertFalse(service.feed("Feed") { throw AssertionError("opened") })
         service.stopFeeding()
         advanceUntilIdle()
-        assertEquals(11, transport.sent.size)
-        assertTrue(transport.sent.all { it.contentEquals(byteArrayOf(0x1B, 0x4A, 16)) })
+        assertEquals(11, transport.steps())
+        assertEquals(byteArrayOf(0x1B, 0x40).toList() + ask.toList(), transport.sent[0].toList())
+        assertArrayEquals("wipes what a printer took for text", byteArrayOf(0x1B, 0x40), transport.sent[1])
+        assertTrue("not asked again", transport.sent.drop(2).all { it.contentEquals(step) })
         assertEquals(1, transport.closes)
         assertEquals(PrintState.Sent, service.state.value)
         assertEquals("Receipt", service.label)
@@ -211,6 +218,198 @@ class PrintServiceTest {
         advanceUntilIdle()
         assertEquals(0, late.sent.size)
         assertEquals(PrintState.Idle, service.state.value)
+    }
+
+    @Test fun `a printer that answers gets a step only when it is done with the one before`() = runTest {
+        val service = service()
+        var answerAt = Long.MAX_VALUE
+        var slow = 0L
+        val transport = FakeTransport(
+            onSend = { answerAt = currentTime + slow },
+            onReceived = { if (currentTime >= answerAt) 1.also { answerAt = Long.MAX_VALUE } else 0 },
+        )
+        service.prepare("A") { transport }
+        advanceTimeBy(100)
+        slow = 300
+        service.feed("Feed", "A") { throw AssertionError("connected again") }
+        runCurrent()
+        assertEquals("at once", 1, transport.steps())
+        advanceTimeBy(290)
+        assertEquals("the printer is still busy", 1, transport.steps())
+        advanceTimeBy(100)
+        assertEquals(2, transport.steps())
+        service.stopFeeding()
+        advanceTimeBy(1_500)
+        assertEquals("nothing after letting go", 2, transport.steps())
+        assertEquals("still connected", 0, transport.closes)
+        service.release()
+        advanceUntilIdle()
+        assertEquals(1, transport.closes)
+    }
+
+    @Test fun `a connection made ahead serves every job until it is released`() = runTest {
+        val service = service()
+        val transport = FakeTransport(onReceived = { 1 })
+        service.prepare("A") { transport }
+        service.prepare("A") { throw AssertionError("twice") }
+        advanceTimeBy(600)
+        repeat(3) { // pressing again within a second must not be cut off by the hold before
+            service.feed("Feed", "A") { throw AssertionError("connected again") }
+            runCurrent()
+            assertEquals(PrintState.Feeding(PrintState.Idle, moving = true), service.state.value)
+            advanceTimeBy(400)
+            service.stopFeeding()
+            advanceTimeBy(100)
+        }
+        advanceTimeBy(2_000)
+        assertEquals(0, transport.closes)
+        service.print(receipt, 1, 0, false, "Test", "A") { throw AssertionError("connected again") }
+        runCurrent()
+        service.release()
+        assertEquals("the job is finished first", 0, transport.closes)
+        advanceUntilIdle()
+        assertEquals(PrintState.Sent, service.state.value)
+        assertEquals(1, transport.closes)
+    }
+
+    @Test fun `a receipt is not sent to a printer that may be gone`() = runTest {
+        val service = service()
+        val old = FakeTransport() // takes everything, answers nothing
+        val refused = FakeTransport(connectError = PrintError.UNREACHABLE)
+        val fresh = FakeTransport()
+        val printers = ArrayDeque(listOf(old, refused, fresh))
+        service.prepare("A") { printers.removeFirst() }
+        advanceTimeBy(600)
+        val before = old.sent.size
+        service.print(receipt, 1, 0, false, "Test", "A") { printers.removeFirst() }
+        advanceTimeBy(10_000)
+        assertEquals(PrintState.Sent, service.state.value)
+        assertEquals(before, old.sent.size)
+        assertEquals(1, old.closes)
+        assertTrue(fresh.sent.size >= 4)
+        service.release()
+        advanceUntilIdle()
+        assertEquals(1, fresh.closes)
+    }
+
+    @Test fun `without paper the steps do not pile up, and answers count again later`() = runTest {
+        val service = service()
+        var answers = true
+        val transport = FakeTransport(onReceived = { if (answers) 1 else 0 })
+        service.prepare("A") { transport }
+        advanceTimeBy(600)
+        answers = false
+        service.feed("Feed", "A") { throw AssertionError("connected again") }
+        advanceTimeBy(5_000)
+        assertTrue("${transport.steps()}", transport.steps() in 4..5)
+        service.stopFeeding()
+        advanceTimeBy(100)
+        assertEquals("stops at once", PrintState.Idle, service.state.value)
+        answers = true
+        val before = transport.steps()
+        service.feed("Feed", "A") { throw AssertionError("connected again") }
+        advanceTimeBy(810)
+        service.stopFeeding()
+        advanceTimeBy(100)
+        assertEquals(11, transport.steps() - before)
+        service.release()
+        advanceUntilIdle()
+    }
+
+    @Test fun `letting go while connecting is not an error`() = runTest {
+        val service = service()
+        val transport = FakeTransport()
+        service.feed("Feed") { transport.also { service.stopFeeding() } }
+        advanceUntilIdle()
+        assertEquals(PrintState.Idle, service.state.value)
+        assertEquals("nothing sent", 0, transport.sent.size)
+        assertEquals(1, transport.closes)
+    }
+
+    @Test fun `a waiting connection that is stuck does not block the app`() {
+        val stuck = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val service = PrintService()
+        service.prepare("A") {
+            object : PrinterTransport {
+                override fun connect() = Unit
+                override fun send(bytes: ByteArray) {
+                    stuck.countDown()
+                    closed.await()
+                    throw PrintException(PrintError.CONNECTION_LOST)
+                }
+                override fun close() = closed.countDown()
+            }
+        }
+        stuck.await()
+        service.feed("Feed", "A") { FakeTransport() }
+        service.stopFeeding()
+        runBlocking { withTimeout(10_000) { service.state.first { !it.busy } } }
+        service.release()
+    }
+
+    @Test fun `another printer gets its own connection`() = runTest {
+        val service = service()
+        val a = FakeTransport()
+        val b = FakeTransport(onSend = { assertEquals("one at a time", 1, a.closes) })
+        service.prepare("A") { a }
+        advanceTimeBy(600)
+        service.feed("Feed", "B") { b }
+        advanceTimeBy(600)
+        service.stopFeeding()
+        advanceTimeBy(100)
+        assertTrue(b.steps() > 0)
+        assertEquals(0, a.steps())
+        assertEquals(1, b.closes)
+        service.release()
+        advanceUntilIdle()
+    }
+
+    @Test fun `a printer that is off is tried again quietly, and a lost one is reconnected on a press`() = runTest {
+        val service = service()
+        val off = FakeTransport(connectError = PrintError.UNREACHABLE)
+        val lost = FakeTransport(failAfterSends = 2)
+        val back = FakeTransport()
+        val printers = ArrayDeque(listOf(off, lost, back))
+        service.prepare("A") { printers.removeFirst() }
+        advanceTimeBy(4_000)
+        assertEquals(PrintState.Idle, service.state.value)
+        assertEquals(1, off.closes)
+        advanceTimeBy(1_600)
+        assertEquals(1, lost.connects)
+        service.feed("Feed", "A") { printers.removeFirst() }
+        advanceTimeBy(700)
+        service.stopFeeding()
+        advanceTimeBy(100)
+        assertEquals(PrintState.Idle, service.state.value)
+        assertEquals(1, lost.closes)
+        assertTrue(back.steps() > 0)
+        service.release()
+        advanceUntilIdle()
+        assertEquals(1, back.closes)
+    }
+
+    @Test fun `a printer released while it connects is closed`() {
+        val connecting = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val service = PrintService()
+        service.prepare("A") {
+            object : PrinterTransport {
+                override fun connect() {
+                    connecting.countDown()
+                    closed.await()
+                }
+                override fun send(bytes: ByteArray) = throw AssertionError("released")
+                override fun close() = closed.countDown()
+            }
+        }
+        connecting.await()
+        service.release()
+        val next = FakeTransport()
+        service.print(receipt, 1, 0, false, "Test", "A") { next }
+        val end = runBlocking { withTimeout(10_000) { service.state.first { !it.busy } } }
+        assertEquals(PrintState.Sent, end)
+        assertEquals(1, next.closes)
     }
 
     @Test fun `letting go ends a feed that the printer no longer takes`() {

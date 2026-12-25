@@ -25,6 +25,7 @@ import com.receiptdesigner.model.Template
 import com.receiptdesigner.storage.PrinterSettings
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.first
@@ -59,6 +60,18 @@ class PrinterSocket : ShadowBluetoothSocket() {
         }
     }
 
+    /** Answers GS r 1 if [answers]. */
+    @Implementation
+    override fun getInputStream(): InputStream = object : InputStream() {
+        override fun available() = if (answers) asked() - answered else 0
+        override fun read(): Int = 0.also { answered++ }
+    }
+    private var answered = asked()
+
+    private fun asked() = received.toByteArray().let { all ->
+        (0..all.size - ASK.size).count { all.copyOfRange(it, it + ASK.size).contentEquals(ASK) }
+    }
+
     @Implementation
     override fun close() = closed.countDown()
 
@@ -69,12 +82,15 @@ class PrinterSocket : ShadowBluetoothSocket() {
         var beforeConnect: () -> Unit = {}
         var failAfterBytes = Int.MAX_VALUE
         val received = ByteArrayOutputStream()
+        var answers = false
+        private val ASK = byteArrayOf(0x1D, 0x72, 1)
 
         fun reset() {
             connectError = null
             beforeConnect = {}
             failAfterBytes = Int.MAX_VALUE
             received.reset()
+            answers = false
             stuckAfterBytes = Int.MAX_VALUE
         }
     }

@@ -6,6 +6,8 @@ class FakeTransport(
     private val failAfterSends: Int = Int.MAX_VALUE,
     private val onSend: () -> Unit = {},
     private val onClose: () -> Unit = {},
+    /** Bytes the printer has answered since it was last asked. */
+    private val onReceived: () -> Int = { 0 },
 ) : PrinterTransport {
     val sent = mutableListOf<ByteArray>()
     var connects = 0
@@ -21,6 +23,8 @@ class FakeTransport(
         if (sent.size == failAfterSends) throw PrintException(PrintError.CONNECTION_LOST)
         sent += bytes
     }
+
+    override fun received() = onReceived()
 
     override fun close() {
         closes++

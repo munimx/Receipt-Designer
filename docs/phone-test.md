@@ -42,7 +42,10 @@ Everything here needs a real phone or printer. Do parts A and B on both phones.
     same height. If not, measure the top one and enter it under **After each receipt** on the printer screen.
 14. Print an **Invoice**. The blank margins left and right are the same, and the amounts line up.
     Then tap its pencil, **Add column**, and print again: the text is smaller and still easy to read.
-15. Hold **Hold to feed paper**. After connecting, the paper moves, and it stops when you let go. A short tap moves nothing.
+    Print a **Medical store** receipt too: number, date and time share one line, and the solid lines are unbroken.
+15. Open the printer screen and wait five seconds. Hold **Hold to feed paper**: the paper moves at once. Let go: it stops
+    within about 1 mm. Hold it for ten seconds too, because a printer that falls behind would run on after a long hold.
+    Do the same on the preview screen after printing a receipt. Leave the screen, then check that another phone can connect to the printer.
 16. Remove the printer in Bluetooth settings, then pair it again beside the open app (split screen). It appears in the list by itself.
 
 If the end of a long receipt is missing or lines are broken, note the printer's model and which step it was.

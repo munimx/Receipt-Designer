@@ -160,7 +160,8 @@ class FillScreenTest {
             printButton().assertIsEnabled()
             rule.tap("Close")
             rule.gone(texts.getValue(error))
-            assertEquals(1, transport.connects)
+            // The connection that waited for the feed button had to go first, and that may take a second try.
+            assertTrue(transport.connects in 1..if (error == PrintError.UNREACHABLE) 2 else 1)
         }
         app.printer.print(testPattern(384), 1, 0, false) { FakeTransport(failAfterSends = 2) }
         rule.shows("Part of it may already be on paper. Printing again starts from the top.")
@@ -212,11 +213,20 @@ class FillScreenTest {
         rule.onNodeWithContentDescription("Zoom out").assertIsEnabled()
     }
 
+    /** What was printed, without the commands that check a waiting connection before and after. */
+    private fun printed(): List<Byte> {
+        var bytes = PrinterSocket.received.toByteArray().toList()
+        val idle = listOf(listOf<Byte>(0x1B, 0x40), listOf<Byte>(0x1D, 0x72, 1))
+        while (true) bytes = bytes.drop((idle.find { bytes.take(it.size) == it } ?: break).size)
+        while (true) bytes = bytes.dropLast((idle.find { bytes.takeLast(it.size) == it } ?: break).size)
+        return bytes
+    }
+
     @Test fun `a receipt sent again from history changes nothing`() {
         openPreview()
         printButton().performClick()
         rule.shows("New receipt")
-        val first = PrinterSocket.received.toByteArray()
+        val first = printed()
         PrinterSocket.received.reset()
         rule.tapIcon("Back")
         rule.tapIcon("Back")
@@ -226,7 +236,7 @@ class FillScreenTest {
         rule.shows("Print no. 1 again")
         rule.tap("Print again")
         rule.shows("Sent to printer")
-        assertTrue("the same bytes", first.isNotEmpty() && first.contentEquals(PrinterSocket.received.toByteArray()))
+        assertTrue("the same bytes", first.size > 1_000 && first == printed())
         assertEquals(1, app.historyEntries().size)
         assertEquals(2, app.nextNumber())
     }

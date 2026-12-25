@@ -108,7 +108,7 @@
     <string name="screens_feed">Hold to feed paper</string>
     <string name="screens_feed_connecting">Connecting, keep holding</string>
     <string name="screens_feeding">Feeding, let go to stop</string>
-    <string name="screens_feed_help">The paper moves only while you hold the button. Connecting takes a moment first.</string>
+    <string name="screens_feed_help">The paper moves only while you hold the button. The app stays connected to the printer while this screen is open.</string>
     <string name="screens_feed_label">Paper feed</string>
     <string name="screens_stop_printing">Stop printing</string>
     <string name="screens_test_page">Test page</string>

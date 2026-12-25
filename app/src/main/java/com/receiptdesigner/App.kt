@@ -43,12 +43,15 @@ class App : Application() {
     /** Prints a receipt, or the test page if there is no [receiptNo]. False if a job is already running. */
     fun print(bitmap: MonoBitmap, copies: Int, settings: PrinterSettings, receiptNo: String? = null): Boolean {
         val label = if (receiptNo == null) getString(R.string.screens_test_page) else getString(R.string.screens_receipt_number, receiptNo)
-        return printer.print(bitmap, copies, settings.endFeed, settings.autoCut, label) { BluetoothTransport(this, settings.address) }
+        return printer.print(bitmap, copies, settings.endFeed, settings.autoCut, label, settings.address) { BluetoothTransport(this, settings.address) }
     }
 
     /** Moves paper until `printer.stopFeeding()`. False if the printer is in use. */
     fun feedPaper(address: String): Boolean =
-        printer.feed(getString(R.string.screens_feed_label)) { BluetoothTransport(this, address) }
+        printer.feed(getString(R.string.screens_feed_label), address) { BluetoothTransport(this, address) }
+
+    /** Connects now, so that feeding starts at once. Until `printer.release()`. */
+    fun preparePrinter(address: String) = printer.prepare(address) { BluetoothTransport(this, address) }
 
     /**
      * Prints a new receipt. Once the first copy was sent, the receipt goes into history and its number is

@@ -91,9 +91,14 @@ class BluetoothTransport(private val context: Context, private val address: Stri
         }
     }
 
+    override fun received(): Int = try {
+        connection?.received() ?: 0
+    } catch (e: Exception) {
+        throw PrintException(PrintError.CONNECTION_LOST, cause = e)
+    }
+
     override fun close() {
-        connection?.disconnect()
-        connection = null
+        connection?.disconnect() // not forgotten, as it may be connecting and then needs a second close
     }
 }
 
@@ -111,10 +116,14 @@ private class SppConnection(private val device: BluetoothDevice) : DeviceConnect
         outputStream = socket.outputStream
     }
 
+    fun received(): Int {
+        val input = socket?.inputStream ?: return 0
+        return input.available().also { if (it > 0) input.read(ByteArray(it)) }
+    }
+
     override fun disconnect() = apply {
         outputStream = null
         runCatching { socket?.close() }
-        socket = null
     }
 
     private companion object {

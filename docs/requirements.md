@@ -50,6 +50,7 @@ Paper 58 mm = 384 dots, 80 mm = 576 dots, 203 dpi; width is a printer setting, a
 - B7 Test print: ruler, edge borders, density blocks.
 - B8 SHOULD: settings for end feed and auto-cut.
 - B9 Equal blank paper above and below a torn receipt; a button feeds paper only while it is held. (owner, 2026-12-24)
+  It starts and stops without a delay, so the app stays connected while a screen with that button is open. (owner, 2026-12-25)
 - A finished job is reported as "sent", never "printed".
 
 ## Quality

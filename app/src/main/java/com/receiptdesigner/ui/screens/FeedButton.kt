@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.receiptdesigner.R
 import com.receiptdesigner.app
 import com.receiptdesigner.printer.PrintState
@@ -40,6 +41,11 @@ internal const val FEED_BUTTON = "feed"
 @Composable
 fun FeedButton(state: PrintState, address: String, modifier: Modifier = Modifier) {
     val app = LocalContext.current.app
+    // Connecting takes seconds, so it cannot wait for the finger.
+    if (address.isNotEmpty()) LifecycleResumeEffect(address) {
+        app.preparePrinter(address)
+        onPauseOrDispose { app.printer.release() }
+    }
     val enabled = address.isNotEmpty() && state !is PrintState.Sending
     val colors = MaterialTheme.colorScheme
     val content = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.38f)
@@ -55,8 +61,8 @@ fun FeedButton(state: PrintState, address: String, modifier: Modifier = Modifier
                 coroutineScope {
                     awaitEachGesture {
                         awaitFirstDown().consume()
-                        // Refused for a moment if the last hold is still closing its connection.
-                        val start = launch { while (!app.feedPaper(address)) delay(50) }
+                        // Refused for a moment if the last hold is still ending.
+                        val start = launch { while (!app.feedPaper(address)) delay(10) }
                         try {
                             do {
                                 val changes = awaitPointerEvent().changes
