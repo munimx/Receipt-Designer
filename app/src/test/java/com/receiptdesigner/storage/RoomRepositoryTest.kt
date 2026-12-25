@@ -5,17 +5,22 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.receiptdesigner.model.Cell
 import com.receiptdesigner.model.Content
+import com.receiptdesigner.model.FontId
 import com.receiptdesigner.model.Item
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.Template
 import com.receiptdesigner.model.problems
+import com.receiptdesigner.model.templateFromJson
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -171,12 +176,35 @@ class RoomRepositoryTest {
     @Test fun `starters are added once even when seeded concurrently`() = runBlocking {
         List(10) { async(Dispatchers.Default) { repo.seedStarters() } }.awaitAll()
         val seeded = repo.templates.first()
-        assertEquals(setOf("Shop sale", "Restaurant bill", "Simple token"), seeded.map { it.name }.toSet())
-        assertEquals(3, seeded.size)
+        assertEquals(setOf("Medical store", "Shop sale", "Restaurant bill", "Simple token"), seeded.map { it.name }.toSet())
+        assertEquals(4, seeded.size)
         seeded.forEach { repo.delete(it.id) }
         reopen()
         repo.seedStarters()
         assertTrue(repo.templates.first().isEmpty())
+    }
+
+    @Test fun `an update refreshes only starters that nobody edited`() = runBlocking {
+        val old = Json.parseToJsonElement(File("src/test/resources/starters-1.1.json").readText()).jsonArray.map { templateFromJson(it.toString()) }
+        val (shop, restaurant, token) = old
+        val edited = restaurant.copy(rows = restaurant.rows.drop(1))
+        val typed = ReceiptData(values = mapOf("shop" to "Madina Store"))
+        for (t in listOf(shop, edited, token.copy(name = "Queue"))) repo.save(t)
+        repo.saveDraft(shop.id, typed)
+        db.dao().putSettings(SettingsRow(nextReceiptNo = 7, startersSeeded = 1))
+        repeat(2) { repo.seedStarters() }
+
+        assertEquals(setOf("Medical store", "Shop sale", "Restaurant bill", "Queue"), repo.templates.first().map { it.name }.toSet())
+        assertEquals(4, repo.templates.first().size)
+        fun Template.fonts() = rows.flatMap { it.cells }.map { it.style.font }.toSet()
+        assertEquals(setOf(FontId.RECEIPT), repo.template(shop.id)!!.fonts())
+        for (t in old) assertEquals(t.fields to t.name, newStarterFor(t)!!.run { fields to name })
+        assertEquals(setOf(FontId.RECEIPT), repo.template(token.id)!!.fonts())
+        assertEquals(edited, repo.template(edited.id))
+        assertEquals(typed, repo.draft(shop.id))
+        assertEquals(7L, repo.nextReceiptNo.first())
+        // What comes back from the store is a template of the current version, not an old starter.
+        assertNull(newStarterFor(repo.template(shop.id)!!))
     }
 
     @Test fun `starters are valid and use only known placeholders`() {

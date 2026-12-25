@@ -4,7 +4,7 @@ import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val SCHEMA_VERSION = 1
+const val SCHEMA_VERSION = 2
 const val MIN_COLUMN_WIDTH = 8
 
 fun newId(): String = UUID.randomUUID().toString()
@@ -84,6 +84,8 @@ enum class BarcodeFormat { CODE_128, CODE_39, EAN_13, EAN_8, UPC_A, ITF }
 
 @Serializable
 enum class FontId {
+    /** Narrow, with letters of equal width: 12 dots each at size 34, so 32 on a 58 mm line. */
+    @SerialName("receipt") RECEIPT,
     @SerialName("sans") SANS,
     @SerialName("mono") MONO,
     @SerialName("nastaliq") NASTALIQ,
@@ -116,8 +118,9 @@ data class Edges(val left: Int = 0, val top: Int = 0, val right: Int = 0, val bo
 
 @Serializable
 data class Style(
-    val font: FontId = FontId.SANS,
-    val sizeDots: Int = 24,
+    // Files leave out what equals these defaults: a change needs a new SCHEMA_VERSION and a migration.
+    val font: FontId = FontId.RECEIPT,
+    val sizeDots: Int = 34,
     val bold: Boolean = false,
     val italic: Boolean = false,
     val underline: Boolean = false,

@@ -42,6 +42,7 @@ internal class Face(assets: AssetManager, name: String, val arabic: Boolean) {
 
 internal class Fonts(assets: AssetManager) {
     private class Weight(assets: AssetManager, suffix: String) {
+        val receipt by lazy { Face(assets, "Inconsolata-$suffix", arabic = false) }
         val sans by lazy { Face(assets, "NotoSans-$suffix", arabic = false) }
         val mono by lazy { Face(assets, "NotoSansMono-$suffix", arabic = false) }
         val naskh by lazy { Face(assets, "NotoNaskhArabic-$suffix", arabic = true) }
@@ -56,6 +57,7 @@ internal class Fonts(assets: AssetManager) {
     /** All bundled faces of a weight, in order of preference. */
     fun faces(font: FontId, isBold: Boolean): List<Face> = with(if (isBold) bold else regular) {
         when (font) {
+            FontId.RECEIPT -> listOf(receipt, naskh, mono, sans, nastaliq)
             FontId.SANS -> listOf(sans, naskh, mono, nastaliq)
             FontId.MONO -> listOf(mono, naskh, sans, nastaliq)
             FontId.NASTALIQ -> listOf(sans, nastaliq, naskh, mono)

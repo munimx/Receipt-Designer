@@ -7,8 +7,11 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -22,7 +25,7 @@ fun Template.toJson(): String =
     // schemaVersion equals its default, so it must be written explicitly for later migrations.
     JsonObject(
         AppJson.encodeToJsonElement(Template.serializer(), this).jsonObject +
-            ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(schemaVersion)),
+            ("schemaVersion" to JsonPrimitive(schemaVersion)),
     ).toString()
 
 /** Parses, migrates and validates. Throws only [InvalidTemplateException]. */
@@ -49,7 +52,17 @@ private fun migrate(root: JsonObject): JsonObject {
         throw InvalidTemplateException("This template was made with a newer version of the app.")
     }
     if (version < 1) throw InvalidTemplateException("This file has an unknown template version.")
-    return root
+    return if (version < 2) withOldTextDefaults(root) else root
+}
+
+/** Version 1 left out the font and size when they were sans and 24, which are no longer the defaults. */
+private fun withOldTextDefaults(root: JsonObject): JsonObject {
+    fun JsonObject.edit(key: String, change: (JsonObject) -> JsonObject) =
+        this[key]?.let { list -> JsonObject(this + (key to JsonArray(list.jsonArray.map { change(it.jsonObject) }))) } ?: this
+    val old = mapOf("font" to JsonPrimitive("sans"), "sizeDots" to JsonPrimitive(24))
+    return JsonObject(root + ("schemaVersion" to JsonPrimitive(2))).edit("rows") { row ->
+        row.edit("cells") { cell -> JsonObject(cell + ("style" to JsonObject(old + cell["style"]?.jsonObject.orEmpty()))) }
+    }
 }
 
 @Serializable

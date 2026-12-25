@@ -16,6 +16,7 @@ import com.receiptdesigner.model.RowType
 import com.receiptdesigner.model.Style
 import com.receiptdesigner.model.Template
 import com.receiptdesigner.model.VAlign
+import com.receiptdesigner.storage.starterTemplates
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,6 +62,15 @@ class GoldenTest {
         check("stress-384", result)
     }
 
+    @Test fun `starters`() {
+        for (template in starterTemplates()) {
+            val result = renderer.render(template, sampleData(template))
+            assertEquals(template.name, emptyList<RenderWarning>(), result.warnings)
+            check("starter-" + template.name.lowercase().replace(' ', '-'), result)
+            assertEquals(template.name, emptyList<RenderWarning>(), renderer.render(template, stressData(template)).warnings)
+        }
+    }
+
     @Test fun `mixed English and Urdu`() {
         val lines = listOf(
             "بسم اللہ الرحمن الرحیم",
@@ -73,8 +83,8 @@ class GoldenTest {
             "مُحَمَّد پِیٹر ڈاکٹر گھی ٹھنڈا",
         )
         for (font in listOf(FontId.SANS, FontId.NASTALIQ)) {
-            val rows = lines.map { row(text(it, style = Style(font = font, sizeDots = 30, hAlign = HAlign.RIGHT))) } +
-                row(text(lines[1] + " " + lines[3], style = Style(font = font, bold = true, hAlign = HAlign.CENTER, borders = Edges(2, 2, 2, 2))))
+            val rows = lines.map { row(text(it, style = SANS_24.copy(font = font, sizeDots = 30, hAlign = HAlign.RIGHT))) } +
+                row(text(lines[1] + " " + lines[3], style = SANS_24.copy(font = font, bold = true, hAlign = HAlign.CENTER, borders = Edges(2, 2, 2, 2))))
             val result = renderer.render(
                 template(listOf(384), *rows.toTypedArray(), fields = listOf(Field("phone"))),
                 ReceiptData(date = "2026-12-23", values = mapOf("phone" to "0300-1234567")),
@@ -87,23 +97,23 @@ class GoldenTest {
     @Test fun `all styles`() {
         val sample = "Agjpq کچھ 123"
         val variants = listOf(
-            "plain" to Style(), "bold" to Style(bold = true), "italic" to Style(italic = true),
-            "underline" to Style(underline = true), "invert" to Style(invert = true, padding = Edges(4, 4, 4, 4)),
-            "all" to Style(bold = true, italic = true, underline = true, invert = true),
-            "border" to Style(borders = Edges(1, 2, 3, 4), padding = Edges(6, 6, 6, 6)),
-            "center" to Style(hAlign = HAlign.CENTER), "right" to Style(hAlign = HAlign.RIGHT),
-            "clip" to Style(overflow = Overflow.CLIP, sizeDots = 48),
-            "shrink" to Style(overflow = Overflow.SHRINK, sizeDots = 48, minSizeDots = 10),
+            "plain" to SANS_24, "bold" to SANS_24.copy(bold = true), "italic" to SANS_24.copy(italic = true),
+            "underline" to SANS_24.copy(underline = true), "invert" to SANS_24.copy(invert = true, padding = Edges(4, 4, 4, 4)),
+            "all" to SANS_24.copy(bold = true, italic = true, underline = true, invert = true),
+            "border" to SANS_24.copy(borders = Edges(1, 2, 3, 4), padding = Edges(6, 6, 6, 6)),
+            "center" to SANS_24.copy(hAlign = HAlign.CENTER), "right" to SANS_24.copy(hAlign = HAlign.RIGHT),
+            "clip" to SANS_24.copy(overflow = Overflow.CLIP, sizeDots = 48),
+            "shrink" to SANS_24.copy(overflow = Overflow.SHRINK, sizeDots = 48, minSizeDots = 10),
         )
         val rows = FontId.entries.flatMap { font ->
-            variants.map { (label, style) -> row(text(label, style = Style(sizeDots = 18)), text(sample, 1, style.copy(font = font))) }
+            variants.map { (label, style) -> row(text(label, style = SANS_24.copy(sizeDots = 18)), text(sample, 1, style.copy(font = font))) }
         } + listOf(
             row(
-                text("top", style = Style(vAlign = VAlign.TOP)),
-                text("mid", 1, Style(vAlign = VAlign.MIDDLE, hAlign = HAlign.CENTER, borders = Edges(1, 1, 1, 1))),
+                text("top", style = SANS_24.copy(vAlign = VAlign.TOP)),
+                text("mid", 1, SANS_24.copy(vAlign = VAlign.MIDDLE, hAlign = HAlign.CENTER, borders = Edges(1, 1, 1, 1))),
                 minHeight = 80,
             ),
-            row(text("bottom", style = Style(vAlign = VAlign.BOTTOM)), text("unsupported: 你😀x", 1), minHeight = 80),
+            row(text("bottom", style = SANS_24.copy(vAlign = VAlign.BOTTOM)), text("unsupported: 你😀x", 1), minHeight = 80),
             row(Cell(0, 2, content = Content.Line(3))),
             row(minHeight = 8),
             row(Cell(0, 2, content = Content.Line(2, dashed = true))),
@@ -114,7 +124,7 @@ class GoldenTest {
     }
 
     @Test fun codes() {
-        val center = Style(hAlign = HAlign.CENTER, padding = Edges(0, 4, 0, 4))
+        val center = SANS_24.copy(hAlign = HAlign.CENTER, padding = Edges(0, 4, 0, 4))
         fun cell(content: Content) = row(Cell(0, content = content, style = center))
         val result = renderer.render(
             template(
@@ -136,14 +146,14 @@ class GoldenTest {
 
 internal fun shopTemplate(paper: Int): Template {
     val columns = listOf(paper * 2 / 5 / 8 * 8, 48, 80).let { it + (paper - it.sum()) }
-    val money = Style(hAlign = HAlign.RIGHT, overflow = Overflow.SHRINK, padding = Edges(left = 10))
-    val head = Style(bold = true, sizeDots = 20, borders = Edges(top = 2, bottom = 2), padding = Edges(top = 4, bottom = 4))
-    val item = Style(sizeDots = 22, padding = Edges(top = 2, bottom = 2))
+    val money = SANS_24.copy(hAlign = HAlign.RIGHT, overflow = Overflow.SHRINK, padding = Edges(left = 10))
+    val head = SANS_24.copy(bold = true, sizeDots = 20, borders = Edges(top = 2, bottom = 2), padding = Edges(top = 4, bottom = 4))
+    val item = SANS_24.copy(sizeDots = 22, padding = Edges(top = 2, bottom = 2))
     return template(
         columns,
-        row(text("{shop}", colSpan = 4, style = Style(sizeDots = 40, bold = true, hAlign = HAlign.CENTER))),
-        row(text("{tagline}", colSpan = 4, style = Style(font = FontId.NASTALIQ, hAlign = HAlign.CENTER))),
-        row(text("Receipt {receiptNo}", colSpan = 2), text("{date} {time}", 2, Style(sizeDots = 20, hAlign = HAlign.RIGHT), 2)),
+        row(text("{shop}", colSpan = 4, style = SANS_24.copy(sizeDots = 40, bold = true, hAlign = HAlign.CENTER))),
+        row(text("{tagline}", colSpan = 4, style = SANS_24.copy(font = FontId.NASTALIQ, hAlign = HAlign.CENTER))),
+        row(text("Receipt {receiptNo}", colSpan = 2), text("{date} {time}", 2, SANS_24.copy(sizeDots = 20, hAlign = HAlign.RIGHT), 2)),
         row(text("Customer: {customer}", colSpan = 4)),
         row(
             text("Item", 0, head), text("Qty", 1, head.copy(hAlign = HAlign.RIGHT)),
@@ -155,11 +165,11 @@ internal fun shopTemplate(paper: Int): Template {
             type = RowType.REPEAT,
         ),
         row(
-            text("TOTAL Rs", colSpan = 2, style = Style(bold = true, sizeDots = 30, borders = Edges(top = 2))),
+            text("TOTAL Rs", colSpan = 2, style = SANS_24.copy(bold = true, sizeDots = 30, borders = Edges(top = 2))),
             text("{subtotal}", 2, money.copy(bold = true, sizeDots = 30, borders = Edges(top = 2)), 2),
         ),
         row(text("Received"), text("{paid}", 1, money, 3)),
-        row(text("شکریہ! Thank you", colSpan = 4, style = Style(hAlign = HAlign.CENTER, invert = true, padding = Edges(4, 4, 4, 4)))),
+        row(text("شکریہ! Thank you", colSpan = 4, style = SANS_24.copy(hAlign = HAlign.CENTER, invert = true, padding = Edges(4, 4, 4, 4)))),
         fields = listOf(
             Field("shop", "Shop", default = "Madina Store", required = true),
             Field("tagline", "Tagline", default = "معیار ہماری پہچان"),

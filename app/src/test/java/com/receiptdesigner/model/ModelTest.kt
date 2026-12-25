@@ -27,7 +27,8 @@ class ModelTest {
         assertEquals(Content.Text("{shop}"), t.rows[0].cells[0].content)
         assertEquals(HAlign.CENTER, t.rows[0].cells[0].style.hAlign)
         val name = t.rows[1].cells[0].style
-        assertEquals(24, name.sizeDots)
+        assertEquals(FontId.SANS to 24, name.font to name.sizeDots) // the defaults of version 1
+        assertEquals(32, t.rows[0].cells[0].style.sizeDots)
         assertEquals(Edges(), name.padding)
         assertEquals("shop", t.fields[0].label)
     }
@@ -39,13 +40,15 @@ class ModelTest {
         )
         val t = base(contents.map { Row(cells = listOf(Cell(0, content = it))) })
         assertEquals(t, templateFromJson(t.toJson()))
-        assertTrue(t.toJson().contains("\"schemaVersion\":1"))
+        assertTrue(t.toJson().contains("\"schemaVersion\":2"))
+        assertEquals(FontId.RECEIPT to 34, templateFromJson(t.toJson()).rows[0].cells[0].style.run { font to sizeDots })
     }
 
     @Test fun `bad files are rejected with InvalidTemplateException only`() {
         val bad = listOf(
             "", "nonsense", "[]", "null", "{}", """{"schemaVersion":{}}""", """{"schemaVersion":"x"}""",
-            sample.replace("\"schemaVersion\": 1", "\"schemaVersion\": 2"),
+            sample.replace("\"schemaVersion\": 1", "\"schemaVersion\": 3"),
+            sample.replace("{\"overflow\": \"wrap\"}", "[]"),
             sample.replace("[200, 64, 120]", "[200, 64, 121]"),
             sample.replace("[200, 64, 120]", "[380, 2, 2]"),
             sample.replace("\"colSpan\": 3", "\"colSpan\": 2147483647"),

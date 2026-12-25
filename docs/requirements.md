@@ -82,7 +82,10 @@ Filled in where the document is silent:
 - User-defined item keys are Template.fields whose key starts with `item.`.
 - Money prints as grouped digits (12,500); the template author types "Rs" where wanted.
 - A cell cannot merge across a repeating row.
-- Fonts: sans, mono, nastaliq (bundled Noto, OFL). Characters in no bundled font print as a box and warn.
+- Default look of all new receipts (owner, 2026-12-25, from a picture): narrow Inconsolata at size 34, called "Receipt" in
+  the editor. A letter is 12 dots wide, so 32 fit on 58 mm. Templates from before 1.2 keep their look, except starters
+  that nobody had edited.
+- Fonts: receipt (Inconsolata), sans, mono, nastaliq (Noto), all bundled and OFL. Characters in no bundled font print as a box and warn.
 - A template wider than the printer cannot print; a narrower one prints at the left edge.
 - Pictures shrink to fit their cell but never grow, because enlarging makes them coarse on paper.
 - A receipt counts as given out once its first copy was sent whole: it then goes into history and its number is used up.

@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class TextTest {
     private val renderer = Renderer(assets)
-    private val wrap = Style(sizeDots = 24)
+    private val wrap = SANS_24
 
     private fun show(text: String, width: Int, style: Style = wrap) =
         renderer.render(template(listOf(width, 1200 - width), row(text(text, style = style))), ReceiptData())
@@ -49,10 +49,21 @@ class TextTest {
     }
 
     @Test fun `a word wider than the cell keeps every letter`() {
-        val style = Style(font = FontId.MONO)
+        val style = SANS_24.copy(font = FontId.MONO)
         assertTrue(show("ABCDEFGH", 45, style).sameDots(show("ABC\nDEF\nGH", 45, style)))
         // The long word starts on its own line and following words go on after its last piece.
         assertTrue(show("A ABCDE F", 45, style).sameDots(show("A\nABC\nDE\nF", 45, style)))
+    }
+
+    @Test fun `32 letters of the receipt font fill a 58 mm line`() {
+        val style = Style(overflow = Overflow.CLIP)
+        for (bold in listOf(false, true)) {
+            assertEquals(emptyList<RenderWarning>(), show("M".repeat(32), 384, style.copy(bold = bold)).warnings)
+            // Every letter starts exactly 12 dots after the one before it, so columns line up.
+            val line = show("H".repeat(32), 384, style.copy(bold = bold)).bitmap
+            for (x in 12 until 384) for (y in 0 until line.height) assertEquals(line[x - 12, y], line[x, y])
+        }
+        assertEquals(setOf(WarningKind.CLIPPED), show("M".repeat(33), 384, style).kinds)
     }
 
     @Test fun `new lines are kept, blank ones too`() {
@@ -223,7 +234,7 @@ class TextTest {
     @Test fun `every character of the bundled fonts is drawn by them`() {
         val fonts = Fonts(assets)
         for (font in FontId.entries) for (bold in listOf(false, true)) for (face in fonts.faces(font, bold)) {
-            assertTrue(face.coverage['1'.code] && face.ascent > 0.8f && face.descent > 0.2f)
+            assertTrue(face.coverage['1'.code] && face.ascent > 0.8f && face.descent > 0.18f)
             assertFalse(face.coverage[0x4F60])
         }
         assertTrue(fonts.faces(FontId.SANS, false)[1].coverage['ے'.code])

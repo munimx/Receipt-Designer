@@ -97,6 +97,7 @@
     <string name="editor_middle">Middle</string>
     <string name="editor_bottom">Bottom</string>
     <string name="editor_font">Font</string>
+    <string name="editor_receipt_font">Receipt</string>
     <string name="editor_sans">Sans</string>
     <string name="editor_mono">Mono</string>
     <string name="editor_nastaliq">Nastaliq</string>

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.receiptdesigner.model.Cell
 import com.receiptdesigner.model.Content
 import com.receiptdesigner.model.Field
+import com.receiptdesigner.model.FontId
 import com.receiptdesigner.model.ReceiptData
 import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.RowType
@@ -15,7 +16,10 @@ import org.junit.Assert.assertEquals
 
 internal val assets get() = ApplicationProvider.getApplicationContext<Context>().assets
 
-internal fun text(text: String, column: Int = 0, style: Style = Style(), colSpan: Int = 1, rowSpan: Int = 1) =
+/** The defaults of app 1.0 and 1.1: templates made with them must keep their look dot for dot. */
+internal val SANS_24 = Style(font = FontId.SANS, sizeDots = 24)
+
+internal fun text(text: String, column: Int = 0, style: Style = SANS_24, colSpan: Int = 1, rowSpan: Int = 1) =
     Cell(column, colSpan, rowSpan, Content.Text(text), style)
 
 internal fun row(vararg cells: Cell, type: RowType = RowType.STATIC, minHeight: Int = 0) =
@@ -26,7 +30,7 @@ internal fun template(columns: List<Int>, vararg rows: Row, fields: List<Field> 
         .also { assertEquals(emptyList<String>(), it.problems()) }
 
 /** One cell filling a one-column paper. */
-internal fun Renderer.one(content: Content, width: Int, style: Style = Style(), data: ReceiptData = ReceiptData()) =
+internal fun Renderer.one(content: Content, width: Int, style: Style = SANS_24, data: ReceiptData = ReceiptData()) =
     render(template(listOf(width), row(Cell(0, content = content, style = style))), data)
 
 internal val RenderResult.kinds get() = warnings.map { it.kind }.toSet()

@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -106,10 +107,20 @@ class RoomRepository(private val db: AppDatabase) : Repository {
     override suspend fun advanceReceiptNo() = updateSettings { it.copy(nextReceiptNo = it.nextReceiptNo + 1) }
 
     override suspend fun seedStarters() = transaction {
-        if (dao.currentSettings()?.startersSeeded != true) {
-            starterTemplates().forEach { save(it) }
-            updateSettings { it.copy(startersSeeded = true) }
+        val seeded = dao.currentSettings()?.startersSeeded ?: 0
+        if (seeded < STARTERS_VERSION) {
+            if (seeded == 0) starterTemplates().forEach { save(it) } else updateStarters()
+            updateSettings { it.copy(startersSeeded = STARTERS_VERSION) }
         }
+    }
+
+    /** Adds the starter that is new, and gives the others their new look unless somebody has edited them. */
+    private suspend fun updateStarters() {
+        for (summary in dao.templates().first()) {
+            val old = try { template(summary.id) } catch (_: InvalidTemplateException) { null } ?: continue
+            offMain { newStarterFor(old) }?.let { save(it) }
+        }
+        save(medicalStore())
     }
 
     private suspend fun updateSettings(change: (SettingsRow) -> SettingsRow) =

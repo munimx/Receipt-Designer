@@ -210,7 +210,7 @@ class EditorViewModelTest {
         val row = GridRange(1, 0, 1, 2)
         assertNull(vm.template!!.cellsIn(row).common { it.style.sizeDots })
         vm.editCells(row) { it.copy(style = it.style.copy(italic = true)) }
-        assertEquals(listOf(40, 24, 24), vm.template!!.rows[1].cells.map { it.style.sizeDots })
+        assertEquals(listOf(40, 34, 34), vm.template!!.rows[1].cells.map { it.style.sizeDots })
         assertEquals(true, vm.template!!.cellsIn(row).common { it.style.italic })
     }
 

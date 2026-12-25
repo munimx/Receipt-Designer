@@ -59,6 +59,8 @@ class ShaperTest {
         for (weight in listOf("Regular", "Bold")) {
             check("NotoSans-$weight", false, latin, rtl = false)
             check("NotoSansMono-$weight", false, latin, rtl = false)
+            val receipt = FontFile(assets.open("fonts/Inconsolata-$weight.ttf").use { it.readBytes() })
+            check("Inconsolata-$weight", false, latin.filter { word -> word.codePoints().allMatch { receipt.coverage[it] } }.also { assertTrue(it.size > 20) }, rtl = false)
             check("NotoSans-$weight", false, listOf("(", ")", ":", "Rs", "12"), rtl = true)
         }
     }
@@ -78,7 +80,7 @@ class ShaperTest {
     /** An imported or pasted text may hold anything. */
     @Test fun `no text breaks it`() {
         val random = Random(9)
-        for (name in listOf("NotoSans", "NotoSansMono", "NotoNaskhArabic", "NotoNastaliqUrdu")) for (weight in listOf("Regular", "Bold")) {
+        for (name in listOf("Inconsolata", "NotoSans", "NotoSansMono", "NotoNaskhArabic", "NotoNastaliqUrdu")) for (weight in listOf("Regular", "Bold")) {
             val file = FontFile(assets.open("fonts/$name-$weight.ttf").use { it.readBytes() })
             val shaper = Shaper(file, name.endsWith("Arabic") || name.endsWith("Urdu"))
             val all = file.coverage.stream().toArray()

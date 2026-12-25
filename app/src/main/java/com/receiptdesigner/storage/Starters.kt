@@ -10,12 +10,73 @@ import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.RowType
 import com.receiptdesigner.model.Style
 import com.receiptdesigner.model.Template
-import com.receiptdesigner.model.VAlign
+import com.receiptdesigner.model.toJson
+import java.security.MessageDigest
 
-internal fun starterTemplates() = listOf(shopSale(), restaurantBill(), simpleToken())
+/** Raise it when the starters change, and extend `updateStarters` for phones that have the old ones. */
+internal const val STARTERS_VERSION = 2
 
-// Name, quantity, price, total: 384 dots.
-private val ITEM_COLUMNS = listOf(140, 48, 88, 108)
+/** The one saved last is on top of the list. */
+internal fun starterTemplates() = listOf(simpleToken(), restaurantBill(), shopSale(), medicalStore())
+
+/** The new look of a starter from app 1.0 or 1.1 with the same id and name, or null if [old] is anything else. */
+internal fun newStarterFor(old: Template): Template? {
+    val content = old.copy(id = "", name = "", rows = old.rows.map { it.copy(id = "") }).toJson()
+    val hash = MessageDigest.getInstance("SHA-256").digest(content.encodeToByteArray())
+        .joinToString("") { "%02x".format(it) }
+    return when (hash) {
+        "a3015d8b1bc1d6f1e3e250150125affca19235c8c3c003af33da42c6b49a172b" -> shopSale()
+        "6bd57e982781cf6933bfa0cb5e8193a1fb0a32678d22b5f9376333660fbc1577" -> restaurantBill()
+        "059e7941bd146d93e4571953f72f9ef2bcd81bcc97ed8d589f2524e1f1bcddf1" -> simpleToken()
+        else -> null
+    }?.copy(id = old.id, name = old.name)
+}
+
+// Widths are multiples of 12 dots, the width of one letter.
+
+internal fun medicalStore() = Template(
+    name = "Medical store",
+    paperWidth = 384,
+    columns = listOf(60, 240, 84),
+    fields = listOf(
+        Field("store", "Store name", default = "MEDICAL STORE", required = true),
+        Field("address", "Address", default = "Shop number, Market"),
+        Field("area", "Area", default = "Block, Town"),
+        Field("license", "License number", default = "00-000-0000-000000P"),
+        Field("customer", "Customer", default = "Walk-in customer"),
+    ),
+    rows = listOf(
+        full("{store}", CENTER, 3),
+        full("{address}", CENTER, 3),
+        full("{area}", CENTER, 3),
+        line(3),
+        blank(),
+        full("Lic# {license}", span = 3),
+        full("Invoice #: {receiptNo}", span = 3),
+        full("Date: {date}", span = 3),
+        blank(),
+        full("Customer: {customer}", span = 3),
+        line(3),
+        blank(),
+        Row(cells = listOf(cell(0, 1, "Qty", TEXT), cell(1, 1, "Medicine", TEXT), cell(2, 1, "Amount", RIGHT))),
+        line(3),
+        Row(
+            type = RowType.REPEAT,
+            cells = listOf(
+                cell(0, 1, "{item.qty}", TEXT.copy(overflow = Overflow.SHRINK, padding = Edges(right = 12))),
+                cell(1, 1, "{item.name}", TEXT), cell(2, 1, "{item.total}", NUMBER),
+            ),
+        ),
+        line(3),
+        full("TOTAL: {subtotal}", RIGHT.copy(overflow = Overflow.SHRINK), 3),
+        line(3),
+        blank(),
+        full("No return of loose items,\nfridge items and vaccines.", span = 3),
+        blank(),
+        full("Returns must be claimed\nwithin 5 days.", span = 3),
+        line(3),
+    ),
+)
 
 private fun shopSale() = Template(
     name = "Shop sale",
@@ -28,17 +89,19 @@ private fun shopSale() = Template(
         Field("customer", "Customer", default = "Walk-in customer"),
     ),
     rows = listOf(
-        title("{shop}"),
-        centered("{address}"),
-        centered("Phone: {phone}"),
+        full("{shop}", CENTER.copy(bold = true)),
+        full("{address}", CENTER),
+        full("Phone: {phone}", CENTER),
         line(),
-        pair("Receipt no. {receiptNo}", "{date}  {time}"),
+        full("Receipt no: {receiptNo}"),
+        full("Date: {date}  {time}"),
         full("Customer: {customer}"),
+        line(),
     ) + itemTable() + listOf(
         line(),
         total(),
         line(),
-        centered("Thank you for shopping with us!", bold = true),
+        full("Thank you for shopping with us!", CENTER),
     ),
 )
 
@@ -53,16 +116,18 @@ private fun restaurantBill() = Template(
         Field("server", "Served by", default = "Staff"),
     ),
     rows = listOf(
-        title("{restaurant}"),
-        centered("Phone: {phone}"),
-        Row(cells = listOf(cell(0, 4, "TABLE {table}", HEADLINE.copy(sizeDots = 32, invert = true, padding = Edges(8, 4, 8, 4))))),
-        pair("Bill no. {receiptNo}", "{date}  {time}"),
+        full("{restaurant}", CENTER.copy(bold = true)),
+        full("Phone: {phone}", CENTER),
+        full("TABLE {table}", CENTER.copy(bold = true, invert = true, padding = Edges(8, 4, 8, 4))),
+        full("Bill no: {receiptNo}"),
+        full("Date: {date}  {time}"),
         full("Served by: {server}"),
+        line(),
     ) + itemTable() + listOf(
         line(),
         total(),
         line(),
-        centered("Thank you, please come again!", bold = true),
+        full("Thank you, please come again!", CENTER),
     ),
 )
 
@@ -75,73 +140,53 @@ private fun simpleToken() = Template(
         Field("counter", "Counter", default = "1"),
     ),
     rows = listOf(
-        Row(cells = listOf(cell(0, 2, "{shop}", HEADLINE.copy(sizeDots = 32)))),
+        full("{shop}", CENTER.copy(bold = true), 2),
         line(2),
-        Row(cells = listOf(cell(0, 2, "Your number", TEXT.copy(hAlign = HAlign.CENTER, sizeDots = 26)))),
-        Row(
-            cells = listOf(cell(0, 2, "{receiptNo}", HEADLINE.copy(sizeDots = 120, minSizeDots = 32))),
-        ),
-        Row(cells = listOf(cell(0, 2, "Counter {counter}", HEADLINE.copy(sizeDots = 30)))),
+        full("Your number", CENTER, 2),
+        full("{receiptNo}", CENTER.copy(bold = true, sizeDots = 160, overflow = Overflow.SHRINK, minSizeDots = 34), 2),
+        full("Counter {counter}", CENTER, 2),
         line(2),
-        Row(cells = listOf(cell(0, 1, "{date}", TEXT), cell(1, 1, "{time}", TEXT.copy(hAlign = HAlign.RIGHT)))),
-        Row(cells = listOf(cell(0, 2, "Thank you for waiting!", TEXT.copy(hAlign = HAlign.CENTER)))),
+        Row(cells = listOf(cell(0, 1, "{date}", TEXT), cell(1, 1, "{time}", RIGHT))),
+        full("Thank you for waiting!", CENTER, 2),
     ),
 )
 
-private val TEXT = Style(sizeDots = 22, padding = Edges(2, 2, 2, 2))
-// The wider left padding keeps large amounts in neighbouring columns apart.
-private val NUMBER = TEXT.copy(
-    hAlign = HAlign.RIGHT, overflow = Overflow.SHRINK, minSizeDots = 14, padding = Edges(8, 2, 2, 2),
-)
-private val HEADLINE = TEXT.copy(bold = true, hAlign = HAlign.CENTER, overflow = Overflow.SHRINK, minSizeDots = 22)
+// Name, quantity, price, total.
+private val ITEM_COLUMNS = listOf(132, 48, 84, 120)
+
+private val TEXT = Style()
+private val CENTER = Style(hAlign = HAlign.CENTER)
+private val RIGHT = Style(hAlign = HAlign.RIGHT)
+// The left padding keeps large amounts in neighbouring columns apart.
+private val NUMBER = RIGHT.copy(overflow = Overflow.SHRINK, padding = Edges(left = 12))
 
 private fun cell(column: Int, span: Int, text: String, style: Style) =
     Cell(column, colSpan = span, content = Content.Text(text), style = style)
 
-private fun title(text: String) = Row(cells = listOf(cell(0, 4, text, HEADLINE.copy(sizeDots = 40))))
+private fun full(text: String, style: Style = TEXT, span: Int = 4) = Row(cells = listOf(cell(0, span, text, style)))
 
-private fun full(text: String) = Row(cells = listOf(cell(0, 4, text, TEXT)))
-
-private fun centered(text: String, bold: Boolean = false) =
-    Row(cells = listOf(cell(0, 4, text, TEXT.copy(hAlign = HAlign.CENTER, bold = bold))))
-
-private fun pair(left: String, right: String) = Row(
-    cells = listOf(
-        cell(0, 2, left, TEXT.copy(overflow = Overflow.SHRINK)),
-        cell(2, 2, right, TEXT.copy(hAlign = HAlign.RIGHT, overflow = Overflow.SHRINK)),
-    ),
-)
+private fun blank() = Row(minHeight = 36)
 
 private fun line(span: Int = 4) = Row(
     cells = listOf(
-        Cell(0, colSpan = span, content = Content.Line(dashed = true), style = Style(padding = Edges(0, 6, 0, 6))),
+        Cell(0, colSpan = span, content = Content.Line(dashed = true), style = Style(padding = Edges(top = 17, bottom = 17))),
     ),
 )
 
-private fun itemTable(): List<Row> {
-    val header = TEXT.copy(sizeDots = 20, bold = true, borders = Edges(top = 2, bottom = 2), padding = Edges(2, 4, 2, 4))
-    val headerRight = header.copy(hAlign = HAlign.RIGHT)
-    return listOf(
-        Row(
-            minHeight = 32,
-            cells = listOf(
-                cell(0, 1, "Item", header), cell(1, 1, "Qty", headerRight),
-                cell(2, 1, "Price", headerRight), cell(3, 1, "Total", headerRight),
-            ),
+private fun itemTable() = listOf(
+    Row(cells = listOf(cell(0, 1, "Item", TEXT), cell(1, 1, "Qty", RIGHT), cell(2, 1, "Price", RIGHT), cell(3, 1, "Total", RIGHT))),
+    line(),
+    Row(
+        type = RowType.REPEAT,
+        cells = listOf(
+            cell(0, 1, "{item.name}", TEXT), cell(1, 1, "{item.qty}", NUMBER),
+            cell(2, 1, "{item.price}", NUMBER), cell(3, 1, "{item.total}", NUMBER),
         ),
-        Row(
-            type = RowType.REPEAT,
-            cells = listOf(
-                cell(0, 1, "{item.name}", TEXT), cell(1, 1, "{item.qty}", NUMBER),
-                cell(2, 1, "{item.price}", NUMBER), cell(3, 1, "{item.total}", NUMBER),
-            ),
-        ),
-    )
-}
+    ),
+)
 
 private fun total() = Row(
     cells = listOf(
-        cell(0, 1, "TOTAL", TEXT.copy(sizeDots = 30, bold = true, overflow = Overflow.SHRINK, vAlign = VAlign.MIDDLE)),
-        cell(1, 3, "{subtotal}", NUMBER.copy(sizeDots = 36, bold = true, vAlign = VAlign.MIDDLE)),
+        cell(0, 1, "TOTAL", TEXT.copy(bold = true)), cell(1, 3, "{subtotal}", NUMBER.copy(bold = true)),
     ),
 )

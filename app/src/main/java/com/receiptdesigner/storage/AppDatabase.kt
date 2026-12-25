@@ -42,7 +42,8 @@ data class SettingsRow(
     @PrimaryKey val id: Int = 0,
     @Embedded(prefix = "printer_") val printer: PrinterSettings = PrinterSettings(),
     val nextReceiptNo: Long = 1,
-    val startersSeeded: Boolean = false,
+    /** The [STARTERS_VERSION] this phone has; 0 before the first start. */
+    val startersSeeded: Int = 0,
 )
 
 @Dao

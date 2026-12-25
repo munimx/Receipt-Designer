@@ -31,7 +31,7 @@ fun blankTemplate(name: String, paperWidth: Int): Template {
         name = name,
         paperWidth = paperWidth,
         columns = List(columns) { (it + 1) * paperWidth / columns - it * paperWidth / columns },
-        rows = List(6) { Row(minHeight = 32) },
+        rows = List(6) { Row(minHeight = 36) },
     )
 }
 

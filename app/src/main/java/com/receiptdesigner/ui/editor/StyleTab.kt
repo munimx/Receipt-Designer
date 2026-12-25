@@ -43,7 +43,7 @@ fun StyleTab(vm: EditorViewModel, template: Template, range: GridRange) {
         stringResource(when (it) { VAlign.TOP -> R.string.editor_top; VAlign.MIDDLE -> R.string.editor_middle; VAlign.BOTTOM -> R.string.editor_bottom })
     }) { v -> set { it.copy(vAlign = v) } }
     ChoiceChips(stringResource(R.string.editor_font), FontId.entries, common { it.font }, {
-        stringResource(when (it) { FontId.SANS -> R.string.editor_sans; FontId.MONO -> R.string.editor_mono; FontId.NASTALIQ -> R.string.editor_nastaliq })
+        stringResource(when (it) { FontId.RECEIPT -> R.string.editor_receipt_font; FontId.SANS -> R.string.editor_sans; FontId.MONO -> R.string.editor_mono; FontId.NASTALIQ -> R.string.editor_nastaliq })
     }) { v -> set { it.copy(font = v) } }
 
     val overflow = common { it.overflow }
