@@ -72,6 +72,11 @@ class TemplateFileTest {
         assertThrows(IOException::class.java) { runBlocking { exportTemplate(context, files.uri("t"), huge) } }
     }
 
+    @Test fun `spaces around a name are dropped, so that it is recognised as taken`() {
+        files.put("t", withImage(png).copy(name = " Invoice ").toJson().toByteArray())
+        assertEquals("Invoice", import("t").name)
+    }
+
     @Test fun `a blank name is replaced`() {
         files.put("t", withImage(png).copy(name = " ").toJson().toByteArray())
         assertEquals("Imported template", import("t").name)

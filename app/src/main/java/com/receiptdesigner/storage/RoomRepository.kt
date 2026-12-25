@@ -25,14 +25,15 @@ class RoomRepository(private val db: AppDatabase) : Repository {
     override suspend fun template(id: String): Template? =
         transaction { read { dao.templateChunk(id, it) } }?.let { offMain { templateFromJson(it) } }
 
-    override suspend fun save(template: Template) {
-        val row = offMain {
-            TemplateRow(template.id, template.name, System.currentTimeMillis(), template.toJson().encodeToByteArray())
-        }
-        transaction {
-            followDraft(template)
-            dao.putTemplate(row)
-        }
+    override suspend fun save(template: Template): String = transaction {
+        val (own, others) = dao.templates().first().partition { it.id == template.id }
+        // Two that already share a name keep it.
+        val kept = own.singleOrNull()?.name == template.name
+        val named = if (kept) template else template.copy(name = freeName(template.name, others.map { it.name }))
+        val row = offMain { TemplateRow(named.id, named.name, System.currentTimeMillis(), named.toJson().encodeToByteArray()) }
+        followDraft(named)
+        dao.putTemplate(row)
+        named.name
     }
 
     /** The draft holds values by key, in the form of the field's type, so it must change together with the fields. */
@@ -48,14 +49,13 @@ class RoomRepository(private val db: AppDatabase) : Repository {
     }
 
     override suspend fun rename(id: String, name: String) = transaction {
-        template(id)?.let { save(it.copy(name = name)) } ?: Unit
+        template(id)?.let { save(it.copy(name = name)) }
+        Unit
     }
 
     override suspend fun duplicate(id: String, newName: String): String = transaction {
         val source = template(id) ?: throw NoSuchElementException("This template no longer exists.")
-        val copy = source.copy(id = newId(), name = newName)
-        save(copy)
-        copy.id
+        save(source.copy(id = newId(), name = newName))
     }
 
     override suspend fun delete(id: String) = transaction {

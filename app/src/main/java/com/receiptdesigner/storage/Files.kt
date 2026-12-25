@@ -66,7 +66,7 @@ suspend fun importTemplate(context: Context, uri: Uri): Template = withContext(D
             throw InvalidTemplateException("A name in this template is too long.")
         }
         for (row in template.rows) for (cell in row.cells) (cell.content as? Content.Image)?.let(::checkImage)
-        template.copy(id = newId(), name = template.name.ifBlank { "Imported template" })
+        template.copy(id = newId(), name = template.name.trim().ifEmpty { "Imported template" })
     } catch (e: InvalidTemplateException) {
         throw e
     } catch (e: CharacterCodingException) {

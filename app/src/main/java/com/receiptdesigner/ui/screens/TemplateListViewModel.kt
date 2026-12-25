@@ -13,6 +13,7 @@ import com.receiptdesigner.model.DEFAULT_MARGIN
 import com.receiptdesigner.model.MIN_COLUMN_WIDTH
 import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.Template
+import com.receiptdesigner.storage.MAX_NAME
 import com.receiptdesigner.storage.Repository
 import com.receiptdesigner.storage.TemplateSummary
 import com.receiptdesigner.storage.exportTemplate
@@ -22,8 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-const val MAX_NAME = 60
 
 /** An empty grid that is ready to type into. */
 fun blankTemplate(name: String, paperWidth: Int): Template {
@@ -71,8 +70,7 @@ class TemplateListViewModel(private val app: App, private val repo: Repository =
     fun rename(id: String, name: String) = change(R.string.screens_save_failed) { repo.rename(id, name.trim()); null }
 
     fun duplicate(id: String, newName: String) = change(R.string.screens_save_failed) {
-        repo.duplicate(id, newName)
-        UiText(R.string.screens_duplicated, newName)
+        UiText(R.string.screens_duplicated, repo.duplicate(id, newName.trim()))
     }
 
     fun delete(template: TemplateSummary) = change(R.string.screens_delete_failed) {
@@ -81,9 +79,7 @@ class TemplateListViewModel(private val app: App, private val repo: Repository =
     }
 
     fun import(uri: Uri) = change(R.string.screens_import_failed) {
-        val template = importTemplate(app, uri)
-        repo.save(template)
-        UiText(R.string.screens_imported, template.name)
+        UiText(R.string.screens_imported, repo.save(importTemplate(app, uri)))
     }
 
     fun export(id: String, uri: Uri) = change(R.string.screens_export_failed) {

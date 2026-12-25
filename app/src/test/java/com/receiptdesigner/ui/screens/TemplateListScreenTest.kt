@@ -3,9 +3,12 @@ package com.receiptdesigner.ui.screens
 import android.net.Uri
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -74,9 +77,13 @@ class TemplateListScreenTest {
         rule.tap("Rename")
         rule.shows("Ours")
         menu("Duplicate")
-        rule.shows("Copy of Ours")
-        runBlocking { app.repository.delete(app.repository.templates.first().first { it.name == "Copy of Ours" }.id) }
-        rule.gone("Copy of Ours")
+        rule.shows("Duplicate template")
+        rule.field("Template name").assertTextContains("Ours 2")
+        rule.field("Template name").performTextReplacement(" ours ")
+        rule.onAllNodesWithText("Duplicate").onLast().performClick()
+        rule.shows("Made \"ours 2\".")
+        runBlocking { app.repository.delete(app.repository.templates.first().first { it.name == "ours 2" }.id) }
+        rule.gone("ours 2")
         menu("Delete")
         rule.shows("Delete \"Ours\"?")
         rule.tap("Cancel")
@@ -108,8 +115,8 @@ class TemplateListScreenTest {
         assertEquals("Template exported.", result())
         vm.import(Uri.fromFile(file))
         waitFor("import") { vm.message != null }
-        assertEquals("Imported \"Mine\".", result())
-        assertEquals(2, names().count { it == "Mine" })
+        assertEquals("Imported \"Mine 2\".", result())
+        assertTrue(names().containsAll(listOf("Mine", "Mine 2")))
         file.writeText("hello")
         vm.import(Uri.fromFile(file))
         waitFor("import") { vm.message != null }

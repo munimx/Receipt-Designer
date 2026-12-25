@@ -11,6 +11,7 @@ import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.Template
 import com.receiptdesigner.model.problems
 import com.receiptdesigner.model.templateFromJson
+import com.receiptdesigner.model.toJson
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -22,7 +23,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -118,12 +118,43 @@ class RoomRepositoryTest {
         assertEquals(template("A", "cut ?").rows[0].cells, repo.template(t.id)!!.rows[0].cells)
     }
 
+    @Test fun `a name that is taken gets the next number`() = runBlocking {
+        val first = template("Invoice")
+        assertEquals("Invoice", repo.save(first))
+        assertEquals("Invoice 2", repo.save(template("Invoice")))
+        assertEquals("invoice 3", repo.duplicate(first.id, "invoice 2"))
+        val other = template("Other")
+        repo.save(other)
+        repo.rename(other.id, "Invoice")
+        assertEquals("Invoice 4", repo.template(other.id)!!.name)
+        assertEquals("the name inside the template and in the list agree", "Invoice 4", repo.templates.first().single { it.id == other.id }.name)
+
+        assertEquals("saving again changes no name", "Invoice", repo.save(first.copy(rows = emptyList())))
+        assertEquals("INVOICE", repo.save(first.copy(name = "INVOICE")))
+    }
+
+    @Test fun `two templates that already share a name keep it`() = runBlocking {
+        val twins = List(2) { template("Twin") }
+        for (t in twins) db.dao().putTemplate(TemplateRow(t.id, t.name, 1, t.toJson().encodeToByteArray()))
+        for (t in twins) assertEquals("Twin", repo.save(t))
+    }
+
+    @Test fun `numbers go up, stay short and leave years alone`() {
+        assertEquals("Shop", freeName("Shop", listOf("Shops")))
+        assertEquals("Shop 4", freeName("Shop 2", listOf("Shop", "shop 2", "Shop 3")))
+        assertEquals("Rates 2026 2", freeName("Rates 2026", listOf("Rates 2026")))
+        assertEquals("7 2", freeName("7", listOf("7")))
+        assertEquals("Room 100", freeName("Room 99", listOf("Room 99")))
+        val long = "x".repeat(MAX_NAME)
+        assertEquals("x".repeat(MAX_NAME - 2) + " 2", freeName(long, listOf(long)))
+    }
+
     @Test fun `rename and duplicate`() = runBlocking {
         val t = template("Old")
         repo.save(t)
         repo.rename(t.id, "New")
-        val copyId = repo.duplicate(t.id, "Copy")
-        assertNotEquals(t.id, copyId)
+        assertEquals("Copy", repo.duplicate(t.id, "Copy"))
+        val copyId = repo.templates.first().single { it.id != t.id }.id
         assertEquals(t.copy(name = "New"), repo.template(t.id))
         assertEquals(t.copy(id = copyId, name = "Copy"), repo.template(copyId))
         assertEquals(setOf("New", "Copy"), repo.templates.first().map { it.name }.toSet())

@@ -27,11 +27,12 @@ class FakeRepository(vararg start: Template) : Repository {
         stored.map { all -> all.values.map { TemplateSummary(it.id, it.name, 0) } }
 
     override suspend fun template(id: String) = stored.value[id]
-    override suspend fun save(template: Template) {
+    override suspend fun save(template: Template): String {
         if (broken) throw IOException("disk full")
         assertEquals(emptyList<String>(), template.problems())
         saves++
         stored.value += template.id to template
+        return template.name
     }
     override suspend fun delete(id: String) { stored.value -= id }
 

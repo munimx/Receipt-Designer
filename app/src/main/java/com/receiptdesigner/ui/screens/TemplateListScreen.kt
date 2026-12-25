@@ -59,7 +59,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.receiptdesigner.R
 import com.receiptdesigner.app
+import com.receiptdesigner.storage.MAX_NAME
 import com.receiptdesigner.storage.TemplateSummary
+import com.receiptdesigner.storage.freeName
 import com.receiptdesigner.ui.IconAction
 import kotlinx.coroutines.flow.catch
 
@@ -76,6 +78,7 @@ fun TemplateListScreen(onEdit: (String) -> Unit, onFill: (String) -> Unit, onHis
     // Saved, because Android may close the app while a dialog or the file picker is open.
     var creating by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var duplicating by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -138,13 +141,12 @@ fun TemplateListScreen(onEdit: (String) -> Unit, onFill: (String) -> Unit, onHis
                     )
                 }
                 items(templates, key = { it.id }) { template ->
-                    val copyName = stringResource(R.string.screens_copy_of, template.name).take(MAX_NAME)
                     TemplateRow(
                         template,
                         onFill = { onFill(template.id) },
                         onEdit = { onEdit(template.id) },
                         onRename = { renaming = template.id },
-                        onDuplicate = { vm.duplicate(template.id, copyName) },
+                        onDuplicate = { duplicating = template.id },
                         onExport = {
                             exporting = template.id
                             pickFile { exporter.launch(exportFileName(template.name)) }
@@ -160,7 +162,16 @@ fun TemplateListScreen(onEdit: (String) -> Unit, onFill: (String) -> Unit, onHis
     val width = settings?.paperWidth
     if (creating && width != null) NewTemplateDialog(width, onCreate = vm::create, onDismiss = { creating = false })
     templates?.find { it.id == renaming }?.let { template ->
-        RenameDialog(template.name, onRename = { vm.rename(template.id, it) }, onDismiss = { renaming = null })
+        NameDialog(
+            R.string.screens_rename_title, R.string.screens_rename, template.name,
+            onName = { vm.rename(template.id, it) }, onDismiss = { renaming = null },
+        )
+    }
+    templates?.find { it.id == duplicating }?.let { template ->
+        NameDialog(
+            R.string.screens_duplicate_title, R.string.screens_duplicate, freeName(template.name, templates.map { it.name }),
+            onName = { vm.duplicate(template.id, it) }, onDismiss = { duplicating = null },
+        )
     }
     templates?.find { it.id == deleting }?.let { template ->
         ConfirmDialog(
@@ -251,15 +262,15 @@ private fun NewTemplateDialog(printerWidth: Int, onCreate: (String, Int) -> Unit
 }
 
 @Composable
-private fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(current) }
+private fun NameDialog(@StringRes title: Int, @StringRes confirm: Int, proposed: String, onName: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(proposed) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.screens_rename_title)) },
+        title = { Text(stringResource(title)) },
         text = { NameField(name) { name = it } },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onRename(name); onDismiss() }) {
-                Text(stringResource(R.string.screens_rename))
+            TextButton(enabled = name.isNotBlank(), onClick = { onName(name); onDismiss() }) {
+                Text(stringResource(confirm))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

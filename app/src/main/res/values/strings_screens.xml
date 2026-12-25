@@ -12,7 +12,7 @@
     <string name="screens_rename">Rename</string>
     <string name="screens_rename_title">Rename template</string>
     <string name="screens_duplicate">Duplicate</string>
-    <string name="screens_copy_of">Copy of %1$s</string>
+    <string name="screens_duplicate_title">Duplicate template</string>
     <string name="screens_duplicated">Made \"%1$s\".</string>
     <string name="screens_delete_title">Delete \"%1$s\"?</string>
     <string name="screens_delete_text">The design and its half-filled receipt are deleted. This cannot be undone. Receipts in history stay.</string>
