@@ -139,7 +139,9 @@ class EditorViewModel(
         viewModelScope.launch(dispatcher) {
             // A StateFlow keeps only the newest value, so edits made during a render skip straight to the last.
             current.filterNotNull().collect { t ->
-                showing { grid = GridImage(t, render(t, sampleData(t).let { it.copy(items = it.items.take(1)) })) }
+                // The margin is no part of the grid.
+                val inside = t.copy(paperWidth = t.contentWidth, margin = 0)
+                showing { grid = GridImage(t, render(inside, sampleData(t).let { it.copy(items = it.items.take(1)) })) }
             }
         }
         viewModelScope.launch(dispatcher) {

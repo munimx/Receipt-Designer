@@ -4,8 +4,14 @@ import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val SCHEMA_VERSION = 2
+const val SCHEMA_VERSION = 3
 const val MIN_COLUMN_WIDTH = 8
+
+/** 4 mm. */
+const val DEFAULT_MARGIN = 32
+
+/** A [Style.sizeDots] that follows [Template.autoSizeDots]. */
+const val AUTO_SIZE = 0
 
 fun newId(): String = UUID.randomUUID().toString()
 
@@ -16,12 +22,28 @@ data class Template(
     val name: String = "",
     val schemaVersion: Int = SCHEMA_VERSION,
     val paperWidth: Int,
-    /** Column widths. Always sum to [paperWidth]. */
+    /** Blank dots on all four sides of the receipt. */
+    val margin: Int = 0,
+    /** Column widths. Always sum to [contentWidth]. */
     val columns: List<Int>,
     val rows: List<Row>,
     /** Keys starting with "item." describe extra per-item fields; all others are receipt fields. */
     val fields: List<Field> = emptyList(),
-)
+) {
+    val contentWidth: Int get() = paperWidth - 2 * margin
+
+    /**
+     * The size of text that has none of its own: the more columns share the paper, the smaller. Up to three
+     * columns get 32 letters of the receipt font on a line, and each further one makes room for 6 more.
+     */
+    val autoSizeDots: Int get() {
+        val letters = 32 + 6 * (columns.size - 3).coerceAtLeast(0)
+        return (contentWidth * 1000 / (RECEIPT_LETTER * letters)).coerceIn(16, 34)
+    }
+}
+
+/** Width of a letter of [FontId.RECEIPT] in thousandths of the size. */
+private const val RECEIPT_LETTER = 353
 
 @Serializable
 enum class RowType {
@@ -120,7 +142,7 @@ data class Edges(val left: Int = 0, val top: Int = 0, val right: Int = 0, val bo
 data class Style(
     // Files leave out what equals these defaults: a change needs a new SCHEMA_VERSION and a migration.
     val font: FontId = FontId.RECEIPT,
-    val sizeDots: Int = 34,
+    val sizeDots: Int = AUTO_SIZE,
     val bold: Boolean = false,
     val italic: Boolean = false,
     val underline: Boolean = false,

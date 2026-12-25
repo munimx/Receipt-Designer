@@ -15,6 +15,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.receiptdesigner.R
+import com.receiptdesigner.model.AUTO_SIZE
+import com.receiptdesigner.model.Content
 import com.receiptdesigner.model.Cell
 import com.receiptdesigner.model.GridRange
 import com.receiptdesigner.model.Limits
@@ -93,7 +95,7 @@ private fun ColumnSection(vm: EditorViewModel, template: Template, range: GridRa
     )
     when {
         !oneColumn -> Hint(stringResource(R.string.editor_one_column_hint))
-        template.columns.size == 1 -> Hint(stringResource(R.string.editor_only_column_hint, template.paperWidth))
+        template.columns.size == 1 -> Hint(stringResource(R.string.editor_only_column_hint, template.contentWidth))
         else -> {
             val index = columns.first
             val neighbour = if (index < template.columns.lastIndex) index + 1 else index - 1
@@ -129,8 +131,12 @@ fun EditorViewModel.insertRow(at: Int) {
 }
 
 fun EditorViewModel.insertColumn(at: Int) {
-    if (edit { it.insertColumn(at) }) select(GridRange(0, at, 0, at), Lines.COLUMNS)
-    else say(R.string.editor_no_insert_column, columnName(maxOf(0, at - 1)), 2 * MIN_COLUMN_WIDTH)
+    val before = template!!
+    if (!edit { it.insertColumn(at) }) return say(R.string.editor_no_insert_column, before.columns.size + 1)
+    select(GridRange(0, at, 0, at), Lines.COLUMNS)
+    val size = template!!.autoSizeDots
+    val automatic = before.rows.any { row -> row.cells.any { it.content is Content.Text && it.style.sizeDots == AUTO_SIZE } }
+    if (automatic && size < before.autoSizeDots) say(R.string.editor_auto_smaller, before.columns.size + 1, size)
 }
 
 /** Moves the selected rows past the one beside them. */

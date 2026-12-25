@@ -100,7 +100,7 @@ fun GridView(vm: EditorViewModel, viewport: Viewport, modifier: Modifier = Modif
     val reach = with(density) { REACH.toPx() }
     val window = Size(constraints.maxWidth - header, constraints.maxHeight - header)
     val maxScale = with(density) { MAX_DOT.toPx() }
-    val fit = min(maxScale, window.width / image.template.paperWidth)
+    val fit = min(maxScale, window.width / image.template.contentWidth)
     val minRow = with(density) { ceil(MIN_ROW.toPx() / fit).toInt() }
     val geometry = remember(image, minRow) { GridGeometry(image.template, image.result.cells, minRow) }
     viewport.layout(window, Size(geometry.width.toFloat(), geometry.height.toFloat()), maxScale)

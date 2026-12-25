@@ -33,6 +33,26 @@ class ModelTest {
         assertEquals("shop", t.fields[0].label)
     }
 
+    @Test fun `older templates get a margin unless it would spoil them`() {
+        val old = templateFromJson(sample)
+        assertEquals(32, old.margin)
+        assertEquals(320, old.columns.sum())
+        assertEquals(old, templateFromJson(old.toJson()))
+
+        fun version2(content: Content, style: String = "{}") = templateFromJson(
+            base(listOf(Row(cells = listOf(Cell(0, colSpan = 2, content = content))))).toJson()
+                .replace("\"schemaVersion\":3", "\"schemaVersion\":2").replace("\"colSpan\":2,", "\"colSpan\":2,\"style\":$style,"),
+        )
+        fun art(width: Int) = Content.PixelArt(width, 1, java.util.Base64.getEncoder().encodeToString(ByteArray((width + 7) / 8)))
+        assertEquals(32, version2(art(320)).margin)
+        assertEquals(0, version2(art(321)).margin)
+        assertEquals(0, version2(Content.Barcode("1")).margin)
+        assertEquals(0, version2(Content.Qr("1")).margin)
+        // 34 was the default size of version 2, and so was not in the file.
+        assertEquals(AUTO_SIZE, version2(Content.Text("a")).rows[0].cells[0].style.sizeDots)
+        assertEquals(34, version2(Content.Text("a"), """{"font":"sans"}""").rows[0].cells[0].style.sizeDots)
+    }
+
     @Test fun `every content type survives a round trip`() {
         val contents = listOf(
             Content.Empty, Content.Text("a"), Content.Image("AAAA"), Content.Qr("q"),
@@ -40,14 +60,16 @@ class ModelTest {
         )
         val t = base(contents.map { Row(cells = listOf(Cell(0, content = it))) })
         assertEquals(t, templateFromJson(t.toJson()))
-        assertTrue(t.toJson().contains("\"schemaVersion\":2"))
-        assertEquals(FontId.RECEIPT to 34, templateFromJson(t.toJson()).rows[0].cells[0].style.run { font to sizeDots })
+        assertTrue(t.toJson().contains("\"schemaVersion\":3"))
+        assertEquals(FontId.RECEIPT to AUTO_SIZE, templateFromJson(t.toJson()).rows[0].cells[0].style.run { font to sizeDots })
     }
 
     @Test fun `bad files are rejected with InvalidTemplateException only`() {
         val bad = listOf(
             "", "nonsense", "[]", "null", "{}", """{"schemaVersion":{}}""", """{"schemaVersion":"x"}""",
-            sample.replace("\"schemaVersion\": 1", "\"schemaVersion\": 3"),
+            sample.replace("\"schemaVersion\": 1", "\"schemaVersion\": 4"),
+            sample.replace("\"schemaVersion\": 1", "\"schemaVersion\": 3, \"margin\": -1"),
+            sample.replace("\"schemaVersion\": 1", "\"schemaVersion\": 3, \"margin\": 24"),
             sample.replace("{\"overflow\": \"wrap\"}", "[]"),
             sample.replace("[200, 64, 120]", "[200, 64, 121]"),
             sample.replace("[200, 64, 120]", "[380, 2, 2]"),

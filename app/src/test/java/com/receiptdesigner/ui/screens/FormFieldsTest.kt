@@ -3,6 +3,7 @@ package com.receiptdesigner.ui.screens
 import com.receiptdesigner.R
 import com.receiptdesigner.model.Cell
 import com.receiptdesigner.model.Content
+import com.receiptdesigner.model.DEFAULT_MARGIN
 import com.receiptdesigner.model.Field
 import com.receiptdesigner.model.FieldType
 import com.receiptdesigner.model.ReceiptData
@@ -76,7 +77,8 @@ class FormFieldsTest {
 
     @Test fun `new grids are valid at every paper width`() {
         for (width in 8..1200 step 8) assertEquals(emptyList<String>(), blankTemplate("x", width).problems())
-        assertEquals(listOf(96, 96, 96, 96), blankTemplate("x", 384).columns)
+        assertEquals(listOf(106, 107, 107), blankTemplate("x", 384).columns)
+        assertEquals(DEFAULT_MARGIN, blankTemplate("x", 384).margin)
         assertEquals(6, blankTemplate("x", 384).rows.size)
     }
 

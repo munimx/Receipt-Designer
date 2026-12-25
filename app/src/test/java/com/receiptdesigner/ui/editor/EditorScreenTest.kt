@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
@@ -118,6 +119,24 @@ class EditorScreenTest {
         compose.onNodeWithContentDescription("Undo").performClick()
         waitFor("Column A, 128 dots wide")
         compose.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+    }
+
+    @Test fun `a column is added with one tap and removed by undo`() {
+        compose.onNodeWithText("Add column", substring = true).performClick()
+        waitFor("Column D, 96 dots wide")
+        compose.onNodeWithContentDescription("Undo").performClick()
+        waitFor("Column A, 128 dots wide")
+        compose.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+    }
+
+    @Test fun `a size that is taken back leaves the text automatic`() {
+        tapCell("B2: b")
+        tap("Style")
+        val size = compose.onNode(hasSetTextAction() and hasText("Text size in dots"))
+        size.performScrollTo().performTextReplacement("50")
+        compose.onNodeWithText("Automatic size").assertIsNotSelected()
+        size.performTextReplacement("500")
+        compose.onNodeWithText("Automatic size").assertIsSelected()
     }
 
     @Test fun `holding and dragging selects a range`() {

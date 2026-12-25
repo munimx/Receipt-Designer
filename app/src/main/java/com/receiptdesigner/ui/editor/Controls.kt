@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.receiptdesigner.R
+import com.receiptdesigner.model.AUTO_SIZE
 import com.receiptdesigner.model.latinDigits
 
 @Composable
@@ -79,9 +80,12 @@ fun MarkedChip(label: String, selected: Boolean, @DrawableRes icon: Int? = null,
  */
 @Composable
 fun NumberField(
-    label: String, value: Int?, range: IntRange, modifier: Modifier = Modifier, steps: Boolean = false, onChange: (Int) -> Unit,
+    label: String, value: Int?, range: IntRange, modifier: Modifier = Modifier, steps: Boolean = false,
+    /** What to show for [AUTO_SIZE]. */
+    auto: Int? = null, onWrong: (Boolean) -> Unit = {}, onChange: (Int) -> Unit,
 ) {
-    val actual = value?.toString()
+    val shown = if (value == AUTO_SIZE && auto != null) auto else value
+    val actual = shown?.toString()
     var focused by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf(actual.orEmpty()) }
     var before by remember { mutableStateOf(value) }
@@ -100,8 +104,9 @@ fun NumberField(
         }
     }
     val wrong = focused && (if (typed.isEmpty()) value != null else typed.toIntOrNull()?.let { it in range } != true)
+    LaunchedEffect(wrong) { onWrong(wrong) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (steps) StepButton(R.drawable.ic_remove, R.string.editor_less, label, value != null && value > range.first) { onChange(value!! - 1) }
+        if (steps) StepButton(R.drawable.ic_remove, R.string.editor_less, label, shown != null && shown > range.first) { onChange(shown!! - 1) }
         OutlinedTextField(
             value = if (focused) typed else actual ?: stringResource(R.string.editor_mixed),
             onValueChange = { new ->
@@ -124,7 +129,7 @@ fun NumberField(
                 focused = it.isFocused
             },
         )
-        if (steps) StepButton(R.drawable.ic_add, R.string.editor_more, label, value != null && value < range.last) { onChange(value!! + 1) }
+        if (steps) StepButton(R.drawable.ic_add, R.string.editor_more, label, shown != null && shown < range.last) { onChange(shown!! + 1) }
     }
 }
 

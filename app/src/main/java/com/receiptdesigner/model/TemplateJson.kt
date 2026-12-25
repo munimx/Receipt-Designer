@@ -30,9 +30,11 @@ fun Template.toJson(): String =
 
 /** Parses, migrates and validates. Throws only [InvalidTemplateException]. */
 fun templateFromJson(text: String): Template {
+    var version = SCHEMA_VERSION
     val template = try {
         val root = AppJson.parseToJsonElement(text).jsonObject
-        AppJson.decodeFromJsonElement(Template.serializer(), migrate(root))
+        version = root["schemaVersion"]?.jsonPrimitive?.int ?: throw InvalidTemplateException("This file has no template version.")
+        AppJson.decodeFromJsonElement(Template.serializer(), migrate(root, version))
     } catch (e: InvalidTemplateException) {
         throw e
     } catch (e: IllegalArgumentException) { // includes SerializationException
@@ -41,27 +43,53 @@ fun templateFromJson(text: String): Template {
         throw InvalidTemplateException("This is not a valid receipt template file.", e)
     }
     template.problems().firstOrNull()?.let { throw InvalidTemplateException(it) }
-    return template
+    return if (version < 3) template.withFirstMargin() else template
 }
 
 /** Upgrades older documents one version at a time. Add a step here when SCHEMA_VERSION grows. */
-private fun migrate(root: JsonObject): JsonObject {
-    val version = root["schemaVersion"]?.jsonPrimitive?.int
-        ?: throw InvalidTemplateException("This file has no template version.")
+private fun migrate(root: JsonObject, version: Int): JsonObject {
     if (version > SCHEMA_VERSION) {
         throw InvalidTemplateException("This template was made with a newer version of the app.")
     }
     if (version < 1) throw InvalidTemplateException("This file has an unknown template version.")
-    return if (version < 2) withOldTextDefaults(root) else root
+    val sized = when (version) {
+        1 -> root.withTextDefaults { mapOf("font" to JsonPrimitive("sans"), "sizeDots" to JsonPrimitive(24)) }
+        // Left out when it was 34. In the receipt font that was the default look, which is automatic now.
+        2 -> root.withTextDefaults { style -> if ("font" in style) mapOf("sizeDots" to JsonPrimitive(34)) else emptyMap() }
+        else -> root
+    }
+    return JsonObject(sized + ("schemaVersion" to JsonPrimitive(SCHEMA_VERSION)))
 }
 
-/** Version 1 left out the font and size when they were sans and 24, which are no longer the defaults. */
-private fun withOldTextDefaults(root: JsonObject): JsonObject {
+/**
+ * Versions 1 and 2 had no margins. A template gets none if it has a drawing that would no longer fit, or a barcode or
+ * QR code: how much room those need depends on what is filled in, and without it the receipt cannot be printed.
+ */
+private fun Template.withFirstMargin(): Template {
+    val next = withPaper(paperWidth, DEFAULT_MARGIN) ?: return this
+    val spoiled = rows.any { row ->
+        row.cells.any { cell ->
+            val room = next.columns.subList(cell.column, cell.column + cell.colSpan).sum() -
+                cell.style.run { padding.left + padding.right + borders.left + borders.right }
+            when (val content = cell.content) {
+                is Content.PixelArt -> content.width > room
+                is Content.Barcode, is Content.Qr -> true
+                else -> room <= 0
+            }
+        }
+    }
+    return if (spoiled) this else next
+}
+
+/** Writes out what a style left out because it was the default of its version. */
+private fun JsonObject.withTextDefaults(defaults: (style: JsonObject) -> Map<String, JsonPrimitive>): JsonObject {
     fun JsonObject.edit(key: String, change: (JsonObject) -> JsonObject) =
         this[key]?.let { list -> JsonObject(this + (key to JsonArray(list.jsonArray.map { change(it.jsonObject) }))) } ?: this
-    val old = mapOf("font" to JsonPrimitive("sans"), "sizeDots" to JsonPrimitive(24))
-    return JsonObject(root + ("schemaVersion" to JsonPrimitive(2))).edit("rows") { row ->
-        row.edit("cells") { cell -> JsonObject(cell + ("style" to JsonObject(old + cell["style"]?.jsonObject.orEmpty()))) }
+    return edit("rows") { row ->
+        row.edit("cells") { cell ->
+            val style = cell["style"]?.jsonObject ?: JsonObject(emptyMap())
+            JsonObject(cell + ("style" to JsonObject(defaults(style) + style)))
+        }
     }
 }
 

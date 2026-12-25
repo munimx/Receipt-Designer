@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.receiptdesigner.R
+import com.receiptdesigner.model.AUTO_SIZE
 import com.receiptdesigner.model.Edges
 import com.receiptdesigner.model.FontId
 import com.receiptdesigner.model.GridRange
@@ -29,7 +30,12 @@ fun StyleTab(vm: EditorViewModel, template: Template, range: GridRange) {
     fun <T : Any> common(get: (Style) -> T): T? = cells.common { get(it.style) }
     fun set(property: String? = null, change: (Style) -> Style) = vm.editCells(range, property) { it.copy(style = change(it.style)) }
 
-    NumberField(stringResource(R.string.editor_size), common { it.sizeDots }, SIZE, steps = true) { v -> set("size") { it.copy(sizeDots = v) } }
+    val auto = template.autoSizeDots
+    ToggleChip(stringResource(R.string.editor_auto_size), common { it.sizeDots == AUTO_SIZE }) { on -> set { it.copy(sizeDots = if (on) AUTO_SIZE else auto) } }
+    Hint(stringResource(R.string.editor_auto_size_hint, auto))
+    NumberField(stringResource(R.string.editor_size), common { it.sizeDots }, SIZE, steps = true, auto = auto) { v ->
+        set("size") { it.copy(sizeDots = v) }
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ToggleChip(stringResource(R.string.editor_bold), common { it.bold }) { v -> set { it.copy(bold = v) } }
         ToggleChip(stringResource(R.string.editor_italic), common { it.italic }) { v -> set { it.copy(italic = v) } }

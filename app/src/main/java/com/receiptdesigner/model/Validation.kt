@@ -4,6 +4,7 @@ import java.util.Base64
 
 object Limits {
     const val MAX_PAPER_WIDTH = 1200
+    const val MAX_MARGIN = 80
     const val MAX_ROWS = 500
     const val MAX_FIELDS = 200
     const val MAX_TEXT = 4_000
@@ -28,10 +29,11 @@ fun Template.problems(): List<String> = buildList {
     if (paperWidth !in 8..Limits.MAX_PAPER_WIDTH || paperWidth % 8 != 0) {
         add("Paper width must be a multiple of 8, up to ${Limits.MAX_PAPER_WIDTH} dots.")
     }
+    if (margin !in 0..Limits.MAX_MARGIN) add("The margin can be at most ${Limits.MAX_MARGIN} dots.")
     if (columns.isEmpty() || columns.any { it !in MIN_COLUMN_WIDTH..Limits.MAX_PAPER_WIDTH }) {
         add("Every column must be at least $MIN_COLUMN_WIDTH dots wide.")
-    } else if (columns.sumOf { it.toLong() } != paperWidth.toLong()) {
-        add("Column widths must add up to the paper width.")
+    } else if (columns.sumOf { it.toLong() } != contentWidth.toLong()) {
+        add("Column widths must add up to the paper width without its margins.")
     }
     if (rows.size > Limits.MAX_ROWS) add("A template can have at most ${Limits.MAX_ROWS} rows.")
     if (rows.map { it.id }.toSet().size != rows.size) add("Two rows have the same id.")
@@ -66,7 +68,7 @@ fun Template.problems(): List<String> = buildList {
 }
 
 private fun Style.problem(): String? = when {
-    sizeDots !in Limits.MIN_SIZE_DOTS..Limits.MAX_SIZE_DOTS ||
+    sizeDots != AUTO_SIZE && sizeDots !in Limits.MIN_SIZE_DOTS..Limits.MAX_SIZE_DOTS ||
         minSizeDots !in Limits.MIN_SIZE_DOTS..Limits.MAX_SIZE_DOTS -> "text size is out of range."
     listOf(padding, borders).any { e ->
         listOf(e.left, e.top, e.right, e.bottom).any { it !in 0..Limits.MAX_PAPER_WIDTH }

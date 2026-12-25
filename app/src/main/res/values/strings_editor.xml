@@ -13,9 +13,11 @@
     <string name="editor_more_actions">Fields and paper</string>
     <string name="editor_fill_print">Fill and print</string>
     <string name="editor_fields">Fields</string>
-    <string name="editor_paper">Paper width</string>
+    <string name="editor_paper">Paper and margins</string>
     <string name="editor_start_hint">Tap a cell to change it. Tap a letter or a number for a whole column or row.</string>
     <string name="editor_add_row">Add row</string>
+    <string name="editor_add_column">Add column</string>
+    <string name="editor_auto_smaller">Automatic text is now %2$d dots, so that %1$d columns fit.</string>
 
     <string name="editor_column_header">Column %1$s, %2$d dots wide</string>
     <string name="editor_row_header">Row %1$d</string>
@@ -83,6 +85,8 @@
     <string name="editor_time">Time</string>
     <string name="editor_subtotal">Total of all items</string>
 
+    <string name="editor_auto_size">Automatic size</string>
+    <string name="editor_auto_size_hint">Follows the paper width and gets smaller when there are more than 3 columns. Now %1$d dots.</string>
     <string name="editor_size">Text size in dots</string>
     <string name="editor_bold">Bold</string>
     <string name="editor_italic">Italic</string>
@@ -127,7 +131,7 @@
     <string name="editor_column_width">Width in dots</string>
     <string name="editor_column_width_hint">The dots come from column %1$s. From %2$d to %3$d.</string>
     <string name="editor_one_column_hint">To set a width, tap the letter of one column.</string>
-    <string name="editor_only_column_hint">The only column fills the paper: %1$d dots.</string>
+    <string name="editor_only_column_hint">The only column fills the space between the margins: %1$d dots.</string>
     <string name="editor_insert_left">Column on the left</string>
     <string name="editor_insert_right">Column on the right</string>
     <string name="editor_move_left">Move left</string>
@@ -141,14 +145,16 @@
     <string name="editor_no_repeat">A cell merged across rows is in the way. Split it first.</string>
     <string name="editor_no_move">A merged cell is in the way. Split it first.</string>
     <string name="editor_too_many_rows">A template can have at most %1$d rows.</string>
-    <string name="editor_no_insert_column">Column %1$s is too narrow to share its space. Make it at least %2$d dots wide first.</string>
+    <string name="editor_no_insert_column">This paper has no room for %1$d columns.</string>
     <string name="editor_no_delete_column">A template needs at least one column.</string>
     <string name="editor_no_merge_one">Select two or more cells to merge. Touch and hold a cell, then drag.</string>
     <string name="editor_no_merge_repeat">Cells cannot be merged across a repeating row.</string>
     <string name="editor_no_split">There is no merged cell here to split.</string>
 
-    <string name="editor_paper_hint">The columns are resized to fill the new width.</string>
-    <string name="editor_paper_columns">The %1$d columns need at least %2$d dots. Delete a column or choose wider paper.</string>
+    <string name="editor_paper_hint">The columns are resized to fit.</string>
+    <string name="editor_paper_columns">The %1$d columns need paper of at least %2$d dots. Delete a column, make the margin smaller or choose wider paper.</string>
+    <string name="editor_margin">Margin in dots</string>
+    <string name="editor_margin_hint">Blank space on all four sides of the receipt. 8 dots are 1 mm.</string>
 
     <string name="editor_receipt_fields">Receipt fields</string>
     <string name="editor_receipt_fields_hint">Filled in once for each receipt.</string>

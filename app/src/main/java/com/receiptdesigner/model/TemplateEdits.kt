@@ -46,29 +46,45 @@ fun Template.resizeColumn(index: Int, width: Int): Template? {
     return copy(columns = columns.toMutableList().also { it[index] = new; it[neighbour] = both - new })
 }
 
-/** Inserts a blank column before [at], taking half the width of the column beside it. */
+/**
+ * Inserts a column before [at] with an equal share of the paper, taken from all others in proportion. At the edge
+ * of the grid, merged cells there grow over it. Its cells look like those beside it. Null if there is no room.
+ */
 fun Template.insertColumn(at: Int): Template? {
-    val donor = if (at > 0) at - 1 else 0
-    val width = columns[donor] / 2
-    if (width < MIN_COLUMN_WIDTH) return null
+    if (contentWidth < (columns.size + 1) * MIN_COLUMN_WIDTH) return null
+    val width = contentWidth / (columns.size + 1)
+    val beside = if (at > 0) at - 1 else 0
+    fun blankLike(twin: Cell) = twin.copy(
+        column = at, content = Content.Empty,
+        // The new column can be narrower than the padding.
+        style = twin.style.run {
+            if (padding.left + padding.right + borders.left + borders.right < width) this
+            else copy(padding = padding.copy(left = 0, right = 0))
+        },
+    )
     return copy(
-        columns = columns.toMutableList().also { it[donor] -= width; it.add(at, width) },
-        rows = mapCells { cell ->
-            when {
-                cell.column >= at -> cell.copy(column = cell.column + 1)
-                cell.column + cell.colSpan > at -> cell.copy(colSpan = cell.colSpan + 1)
-                else -> cell
+        columns = columns.scaledTo(contentWidth - width).toMutableList().also { it.add(at, width) },
+        rows = rows.map { row ->
+            val twin = row.cells.find { it.column == beside && it.colSpan == 1 && it.rowSpan == 1 }
+            val moved = row.cells.map { cell ->
+                val end = cell.column + cell.colSpan
+                when {
+                    cell.colSpan > 1 && (at in cell.column + 1 until end || at == end && at == columns.size || at == 0 && cell.column == 0) ->
+                        cell.copy(colSpan = cell.colSpan + 1)
+                    cell.column >= at -> cell.copy(column = cell.column + 1)
+                    else -> cell
+                }
             }
+            row.copy(cells = (moved + listOfNotNull(twin?.let(::blankLike))).sortedBy { it.column })
         },
     )
 }
 
-/** Deletes a column; its width goes to a neighbour. */
+/** Deletes a column; the others share its width in proportion. */
 fun Template.deleteColumn(index: Int): Template? {
     if (columns.size < 2) return null
-    val heir = if (index > 0) index - 1 else 1
     return copy(
-        columns = columns.toMutableList().also { it[heir] += it[index]; it.removeAt(index) },
+        columns = columns.filterIndexed { c, _ -> c != index }.scaledTo(contentWidth),
         rows = mapCells { cell ->
             when {
                 cell.column > index -> cell.copy(column = cell.column - 1)
@@ -166,19 +182,20 @@ fun Template.split(row: Int, column: Int): Template? {
     return updateRow(start) { r -> r.copy(cells = r.cells.map { if (it === cell) it.copy(colSpan = 1, rowSpan = 1) else it }) }
 }
 
-/** Rescales columns to a new paper width, or null when the columns cannot fit. */
-fun Template.withPaperWidth(width: Int): Template? {
-    if (width % 8 != 0 || width > Limits.MAX_PAPER_WIDTH || width < columns.size * MIN_COLUMN_WIDTH) return null
-    // Every column gets the minimum; the rest is shared in proportion to the old widths.
-    val spare = width - columns.size * MIN_COLUMN_WIDTH
-    var edge = 0L
-    var used = 0
-    val scaled = columns.map { old ->
-        edge += old
-        val end = (spare * edge / paperWidth).toInt()
-        (MIN_COLUMN_WIDTH + end - used).also { used = end }
-    }
-    return copy(paperWidth = width, columns = scaled)
+/** Rescales columns to a new paper width and margin, or null when the columns cannot fit. */
+fun Template.withPaper(width: Int, margin: Int = this.margin): Template? {
+    if (width % 8 != 0 || width > Limits.MAX_PAPER_WIDTH || margin !in 0..Limits.MAX_MARGIN) return null
+    if (width - 2 * margin < columns.size * MIN_COLUMN_WIDTH) return null
+    return copy(paperWidth = width, margin = margin, columns = columns.scaledTo(width - 2 * margin))
+}
+
+/** Every column keeps the minimum; what is above it grows or shrinks in proportion. */
+private fun List<Int>.scaledTo(width: Int): List<Int> {
+    val spare = width - size * MIN_COLUMN_WIDTH
+    // All at the minimum: equal shares.
+    val shares = map { it - MIN_COLUMN_WIDTH }.let { old -> if (old.sum() == 0) old.map { 1 } else old }
+    val edges = shares.runningFold(0L, Long::plus).map { (spare * it / shares.sum()).toInt() }
+    return edges.zipWithNext { left, right -> MIN_COLUMN_WIDTH + right - left }
 }
 
 private fun Template.updateRow(index: Int, change: (Row) -> Row) =

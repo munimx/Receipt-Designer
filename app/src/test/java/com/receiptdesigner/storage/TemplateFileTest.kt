@@ -84,7 +84,7 @@ class TemplateFileTest {
             "truncated" to good.take(good.length / 2).toByteArray(),
             "binary" to ByteArray(5_000) { (it * 31).toByte() },
             "UTF-16" to good.toByteArray(Charsets.UTF_16LE),
-            "newer version" to good.replace("\"schemaVersion\":2", "\"schemaVersion\":3").toByteArray(),
+            "newer version" to good.replace("\"schemaVersion\":3", "\"schemaVersion\":4").toByteArray(),
             "deep nesting" to "[".repeat(1_000_000).toByteArray(),
             "deep nesting inside a template" to
                 good.replace("\"rows\":[", "\"rows\":[" + "{\"cells\":[".repeat(200_000)).toByteArray(),

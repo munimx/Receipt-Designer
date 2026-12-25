@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -181,7 +183,7 @@ private fun Workspace(
             grid(Modifier.weight(1f).fillMaxWidth())
             messages()
             if (selection == null) {
-                if (template.rows.isNotEmpty()) StartBar { vm.insertRow(template.rows.size) }
+                if (template.rows.isNotEmpty()) StartBar({ vm.insertRow(template.rows.size) }) { vm.insertColumn(template.columns.size) }
             } else PanelBelow(vm, template, selection, height * if (typing) 0.55f else 0.48f, onFields)
         }
     }
@@ -189,12 +191,14 @@ private fun Workspace(
 }
 
 /** Shown while nothing is selected. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StartBar(onAddRow: () -> Unit) = Row(
-    Modifier.fillMaxWidth().padding(16.dp, 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-) {
-    Text(stringResource(R.string.editor_start_hint), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-    Action(R.string.editor_add_row, R.drawable.ic_add, onClick = onAddRow)
+private fun StartBar(onAddRow: () -> Unit, onAddColumn: () -> Unit) = Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp)) {
+    Text(stringResource(R.string.editor_start_hint), style = MaterialTheme.typography.bodyMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Action(R.string.editor_add_row, R.drawable.ic_add, onClick = onAddRow)
+        Action(R.string.editor_add_column, R.drawable.ic_add, onClick = onAddColumn)
+    }
 }
 
 @Composable

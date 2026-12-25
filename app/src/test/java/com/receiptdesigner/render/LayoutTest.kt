@@ -21,6 +21,20 @@ import org.robolectric.RobolectricTestRunner
 class LayoutTest {
     private val renderer = Renderer(assets)
 
+    @Test fun `the margin is blank on all four sides and changes nothing else`() {
+        val solid = Cell(0, colSpan = 2, content = Content.Text("Rice 12,500"), style = Style(invert = true))
+        val page = template(listOf(100, 236), row(solid), row(text("a"), text("b", 1), minHeight = 50))
+        val with = renderer.render(page.copy(paperWidth = 384, margin = 24), ReceiptData())
+        val without = renderer.render(page, ReceiptData())
+        assertEquals(without.bitmap.height + 48, with.bitmap.height)
+        for (y in 0 until with.bitmap.height) for (x in 0 until 384) {
+            val inside = x in 24 until 360 && y in 24 until with.bitmap.height - 24
+            assertEquals("$x $y", inside && without.bitmap[x - 24, y - 24], with.bitmap[x, y])
+        }
+        assertEquals(without.cells.map { it.copy(left = it.left + 24, top = it.top + 24, right = it.right + 24, bottom = it.bottom + 24) }, with.cells)
+        assertEquals(0, renderer.render(page.copy(paperWidth = 384, margin = 24, rows = emptyList()), ReceiptData()).bitmap.height)
+    }
+
     private fun line(column: Int, thickness: Int, style: Style = Style(), colSpan: Int = 1, rowSpan: Int = 1) =
         Cell(column, colSpan, rowSpan, Content.Line(thickness), style)
 

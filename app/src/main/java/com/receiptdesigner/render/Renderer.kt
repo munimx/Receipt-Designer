@@ -2,6 +2,7 @@ package com.receiptdesigner.render
 
 import android.content.res.AssetManager
 import android.util.LruCache
+import com.receiptdesigner.model.AUTO_SIZE
 import com.receiptdesigner.model.Cell
 import com.receiptdesigner.model.Content
 import com.receiptdesigner.model.HAlign
@@ -74,11 +75,11 @@ class Renderer(private val assets: AssetManager) {
     fun render(template: Template, data: ReceiptData): RenderResult {
         val warnings = LinkedHashSet<RenderWarning>()
         val values = Values(template, data)
-        val edges = template.columns.runningFold(0, Int::plus)
+        val edges = template.columns.runningFold(template.margin, Int::plus)
         val placed = mutableListOf<Placed>()
         /** Cells whose last row is still to come. */
         val open = mutableListOf<Placed>()
-        var y = 0
+        var y = template.margin
 
         rows@ for ((r, row) in template.rows.withIndex()) {
             for (item in if (row.type == RowType.REPEAT) data.items else listOf(null)) {
@@ -87,7 +88,7 @@ class Renderer(private val assets: AssetManager) {
                     val left = edges[cell.column]
                     val right = edges[cell.column + cell.colSpan]
                     val warn: Warn = { kind, detail -> warnings += RenderWarning(kind, r, cell.column, detail) }
-                    open += Placed(r, cell, left, right, y, block(cell, right - left, values, item, warn))
+                    open += Placed(r, cell, left, right, y, block(cell, right - left, values, item, template.autoSizeDots, warn))
                 }
                 val ending = open.filter { it.row + it.cell.rowSpan - 1 == r }
                 y += max(row.minHeight, ending.maxOfOrNull { it.top + it.needed - y } ?: 0)
@@ -96,6 +97,7 @@ class Renderer(private val assets: AssetManager) {
                 placed += ending
             }
         }
+        if (y > template.margin) y += template.margin else y = 0 // an empty receipt has no height
         open.forEach { it.bottom = y } // only when the receipt was cut short
         placed += open
         values.reportUnplacedMissing { kind, detail -> warnings += RenderWarning(kind, detail = detail) }
@@ -109,8 +111,8 @@ class Renderer(private val assets: AssetManager) {
         })
     }
 
-    private fun block(cell: Cell, cellWidth: Int, values: Values, item: Item?, warn: Warn): Block {
-        val style = cell.style
+    private fun block(cell: Cell, cellWidth: Int, values: Values, item: Item?, autoSize: Int, warn: Warn): Block {
+        val style = cell.style.run { if (sizeDots == AUTO_SIZE) copy(sizeDots = autoSize) else this }
         val width = cellWidth - style.run { padding.left + padding.right + borders.left + borders.right }
         val content = when (val c = cell.content) {
             is Content.Text -> Content.Text(values.expand(c.text, item, isolate = true, warn))

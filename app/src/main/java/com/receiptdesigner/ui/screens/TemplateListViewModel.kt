@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.receiptdesigner.App
 import com.receiptdesigner.R
+import com.receiptdesigner.model.DEFAULT_MARGIN
 import com.receiptdesigner.model.MIN_COLUMN_WIDTH
 import com.receiptdesigner.model.Row
 import com.receiptdesigner.model.Template
@@ -26,11 +27,15 @@ const val MAX_NAME = 60
 
 /** An empty grid that is ready to type into. */
 fun blankTemplate(name: String, paperWidth: Int): Template {
-    val columns = minOf(4, paperWidth / MIN_COLUMN_WIDTH)
+    // Very narrow paper has no room for the whole margin.
+    val margin = minOf(DEFAULT_MARGIN, (paperWidth - MIN_COLUMN_WIDTH) / 8)
+    val width = paperWidth - 2 * margin
+    val columns = minOf(3, width / MIN_COLUMN_WIDTH)
     return Template(
         name = name,
         paperWidth = paperWidth,
-        columns = List(columns) { (it + 1) * paperWidth / columns - it * paperWidth / columns },
+        margin = margin,
+        columns = List(columns) { (it + 1) * width / columns - it * width / columns },
         rows = List(6) { Row(minHeight = 36) },
     )
 }

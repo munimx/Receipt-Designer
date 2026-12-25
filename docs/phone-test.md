@@ -40,7 +40,8 @@ Everything here needs a real phone or printer. Do parts A and B on both phones.
 12. After every print, look at the end: no stray character or extra line. (The app sends one empty byte to check the connection.)
 13. Print the test page twice, tearing each off at the bar. On the second, the blank strips above and below are the
     same height. If not, measure the top one and enter it under **After each receipt** on the printer screen.
-14. Print a **Medical store** receipt. The letters at the far left and right are whole, and the amounts line up.
+14. Print an **Invoice**. The blank margins left and right are the same, and the amounts line up.
+    Then tap its pencil, **Add column**, and print again: the text is smaller and still easy to read.
 15. Hold **Hold to feed paper**. After connecting, the paper moves, and it stops when you let go. A short tap moves nothing.
 16. Remove the printer in Bluetooth settings, then pair it again beside the open app (split screen). It appears in the list by itself.
 

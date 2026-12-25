@@ -3,6 +3,7 @@ package com.receiptdesigner.ui.editor
 import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import com.receiptdesigner.R
+import com.receiptdesigner.model.AUTO_SIZE
 import com.receiptdesigner.model.Content
 import com.receiptdesigner.model.GridRange
 import com.receiptdesigner.model.Limits
@@ -11,6 +12,7 @@ import com.receiptdesigner.model.RowType
 import com.receiptdesigner.model.Template
 import com.receiptdesigner.model.deleteRow
 import com.receiptdesigner.model.problems
+import com.receiptdesigner.model.insertColumn
 import com.receiptdesigner.render.MonoBitmap
 import com.receiptdesigner.render.RenderResult
 import java.io.IOException
@@ -210,7 +212,7 @@ class EditorViewModelTest {
         val row = GridRange(1, 0, 1, 2)
         assertNull(vm.template!!.cellsIn(row).common { it.style.sizeDots })
         vm.editCells(row) { it.copy(style = it.style.copy(italic = true)) }
-        assertEquals(listOf(40, 34, 34), vm.template!!.rows[1].cells.map { it.style.sizeDots })
+        assertEquals(listOf(40, AUTO_SIZE, AUTO_SIZE), vm.template!!.rows[1].cells.map { it.style.sizeDots })
         assertEquals(true, vm.template!!.cellsIn(row).common { it.style.italic })
     }
 
@@ -230,7 +232,7 @@ class EditorViewModelTest {
     @Test fun `operations that are not possible say why`() = test(
         template(
             Row(cells = listOf(textCell(0, "tall", rowSpan = 2), textCell(1, "x"))), Row(),
-            Row(type = RowType.REPEAT, cells = listOf(textCell(0, "{item.name}"))), columns = listOf(15, 105),
+            Row(type = RowType.REPEAT, cells = listOf(textCell(0, "{item.name}"))), columns = listOf(8, 8),
         ),
     ) { vm, _ ->
         val before = vm.template
@@ -245,6 +247,15 @@ class EditorViewModelTest {
         says(R.string.editor_no_merge_repeat) { vm.mergeCells(GridRange(1, 1, 2, 1)) }
         says(R.string.editor_no_split) { vm.splitCells(cell(0, 1)) }
         assertEquals(emptyList<String>(), vm.template!!.problems())
+    }
+
+    @Test fun `adding a column says when it makes the text smaller`() = test { vm, _ ->
+        vm.insertColumn(3)
+        assertEquals(GridRange(0, 3, 2, 3), vm.selection)
+        assertEquals(Lines.COLUMNS, vm.lines)
+        val message = vm.messages.first()
+        assertEquals(R.string.editor_auto_smaller, message.id)
+        assertEquals(listOf<Any>(4, vm.template!!.autoSizeDots), message.args.toList())
     }
 
     @Test fun `moving rows takes the selection along`() = test { vm, _ ->
@@ -303,7 +314,7 @@ class EditorViewModelTest {
         vm.undo(); vm.undo()
 
         for (change in listOf<() -> Unit>(
-            { vm.edit { it.deleteRow(2) } }, { vm.insertColumn(0) }, { vm.moveColumns(cell(2, 0), 1) }, { vm.type(cell(2, 0), "typed") },
+            { vm.edit { it.deleteRow(2) } }, { vm.edit { it.insertColumn(0) } }, { vm.moveColumns(cell(2, 0), 1) }, { vm.type(cell(2, 0), "typed") },
         )) {
             val message = async { vm.messages.first() }
             var changed: Template? = null

@@ -82,9 +82,14 @@ Filled in where the document is silent:
 - User-defined item keys are Template.fields whose key starts with `item.`.
 - Money prints as grouped digits (12,500); the template author types "Rs" where wanted.
 - A cell cannot merge across a repeating row.
-- Default look of all new receipts (owner, 2026-12-25, from a picture): narrow Inconsolata at size 34, called "Receipt" in
-  the editor. A letter is 12 dots wide, so 32 fit on 58 mm. Templates from before 1.2 keep their look, except starters
-  that nobody had edited.
+- Default look of all new receipts (owner, 2026-12-25, from a picture): narrow Inconsolata, called "Receipt" in
+  the editor. Templates from before 1.2 keep their font and sizes, except starters that nobody had edited.
+- Every receipt has a margin on all four sides (owner, 2026-12-25), 4 mm unless changed under **Paper and margins**.
+  Older templates get it too, except those with a barcode, a QR code or a drawing that would no longer fit. The printer test
+  page has none, because it shows the edges.
+- Text without a size of its own follows the paper (owner, 2026-12-25): 32 letters fit between the margins with up to 3
+  columns and 6 more for each further column, at sizes from 34 down to 16. A new column takes an equal share from all others.
+- Starters are general, for any shop (owner, 2026-12-25).
 - Fonts: receipt (Inconsolata), sans, mono, nastaliq (Noto), all bundled and OFL. Characters in no bundled font print as a box and warn.
 - A template wider than the printer cannot print; a narrower one prints at the left edge.
 - Pictures shrink to fit their cell but never grow, because enlarging makes them coarse on paper.

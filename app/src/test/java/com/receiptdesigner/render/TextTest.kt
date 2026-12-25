@@ -56,7 +56,7 @@ class TextTest {
     }
 
     @Test fun `32 letters of the receipt font fill a 58 mm line`() {
-        val style = Style(overflow = Overflow.CLIP)
+        val style = Style(sizeDots = 34, overflow = Overflow.CLIP)
         for (bold in listOf(false, true)) {
             assertEquals(emptyList<RenderWarning>(), show("M".repeat(32), 384, style.copy(bold = bold)).warnings)
             // Every letter starts exactly 12 dots after the one before it, so columns line up.
@@ -203,7 +203,7 @@ class TextTest {
     private fun inkRuns(b: MonoBitmap) = (0 until b.width).count { b.count(it, 0, it + 1) > 0 && b.count(it - 1 + (if (it == 0) 1 else 0), 0, it) == 0 }
 
     @Test fun `field values keep their own direction inside Urdu text`() {
-        val style = Style(hAlign = HAlign.RIGHT)
+        val style = Style(sizeDots = 34, hAlign = HAlign.RIGHT)
         val result = renderer.render(
             template(listOf(384), row(text("ا {date}", style = style))), ReceiptData(date = "2026-12-23"),
         ).bitmap
